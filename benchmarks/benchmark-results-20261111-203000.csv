@@ -1,4 +1,0 @@
-﻿"Timestamp";"Mode";"Run";"Threads";"Accounts";"PoolSize";"Attempts";"Successful";"Failed";"DurationSeconds";"ThroughputTPS";"AverageLatencyMs";"P50LatencyMs";"P95LatencyMs";"P99LatencyMs";"LogFile"
-"2026-11-11 20:31:37";"distributed";"1";"32";"5000";"20";"10000";"10000";"0";"33,329";"300,04";"106,48";"102,44";"143,87";"182,23";"20261111-203000-distributed-t32-a5000-p20-r1.log"
-"2026-11-11 20:33:13";"distributed";"2";"32";"5000";"20";"10000";"10000";"0";"33,395";"299,45";"106,7";"102,29";"144,46";"181,49";"20261111-203000-distributed-t32-a5000-p20-r2.log"
-"2026-11-11 20:34:54";"distributed";"3";"32";"5000";"20";"10000";"10000";"0";"33,321";"300,11";"106,45";"102,36";"143,97";"182,36";"20261111-203000-distributed-t32-a5000-p20-r3.log"

@@ -1,2 +1,0 @@
-﻿"Timestamp";"Mode";"Run";"Threads";"Accounts";"PoolSize";"Attempts";"Successful";"Failed";"DurationSeconds";"ThroughputTPS";"AverageLatencyMs";"P50LatencyMs";"P95LatencyMs";"P99LatencyMs";"LogFile"
-"2026-11-11 20:55:49";"distributed";"1";"32";"1000";"20";"50000";"50000";"0";"168,149";"297,36";"107,58";"103,56";"148,06";"184,7";"20261111-205229-distributed-t32-a1000-p20-r1.log"

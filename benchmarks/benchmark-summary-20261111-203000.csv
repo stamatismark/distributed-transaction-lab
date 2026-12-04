@@ -1,2 +1,0 @@
-﻿"Mode";"Threads";"Accounts";"PoolSize";"Runs";"AverageTPS";"AverageLatencyMs";"AverageP95Ms";"AverageP99Ms"
-"distributed";"32";"5000";"20";"3";"299,87";"106,54";"144,1";"182,03"

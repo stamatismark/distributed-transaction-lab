@@ -1,2 +1,0 @@
-﻿"Timestamp";"Mode";"Run";"Threads";"PoolSize";"Attempts";"Successful";"Failed";"DurationSeconds";"ThroughputTPS";"AverageLatencyMs";"P50LatencyMs";"P95LatencyMs";"P99LatencyMs";"LogFile"
-"2026-11-08 12:34:17";"distributed";"1";"8";"10";"1000";"1000";"0";"6,749";"148,18";"53,91";"58,22";"81,92";"96,29";"20261108-123353-distributed-t8-r1.log"

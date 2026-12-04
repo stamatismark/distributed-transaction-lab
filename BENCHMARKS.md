@@ -8,6 +8,8 @@ The experiments evaluate how thread concurrency and JDBC connection pool configu
 
 The objective is to identify performance tradeoffs under concurrent transactional workloads and establish a baseline for future distributed transaction experiments.
 
+> **Data provenance note (2026-12-04):** the raw result files behind the tables below (runs of 2026-11-02 … 2026-11-11) are preserved in git history at tag `baseline-2026-12-04` and were removed from the working tree on 2026-12-04 (clean-tree policy). View any of them with `git show baseline-2026-12-04:benchmarks/<file>`, or restore the whole historical folder with `git checkout baseline-2026-12-04 -- benchmarks/`. This document will be regenerated from the post-2026-12-04 dataset.
+
 ## Technology Stack
 
 - Java 21

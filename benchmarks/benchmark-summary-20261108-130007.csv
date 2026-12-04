@@ -1,3 +1,0 @@
-﻿"Mode";"Threads";"Runs";"AverageTPS";"AverageLatencyMs";"AverageP95Ms";"AverageP99Ms"
-"distributed";"32";"3";"301,86";"105,88";"159,66";"232,78"
-"distributed";"64";"3";"307,05";"208,05";"278,8";"360,9"
