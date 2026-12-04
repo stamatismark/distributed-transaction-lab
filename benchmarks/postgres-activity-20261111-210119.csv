@@ -1,0 +1,158 @@
+﻿Timestamp;Database;State;WaitEventType;WaitEvent;Connections
+2026-11-11 21:01:29.226;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:01:29.226;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1
+2026-11-11 21:01:34.769;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:01:34.769;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1
+2026-11-11 21:01:40.372;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:01:40.372;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1
+2026-11-11 21:01:45.950;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:01:45.950;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1
+2026-11-11 21:01:51.454;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:01:51.454;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1
+2026-11-11 21:01:56.935;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;7
+2026-11-11 21:01:56.935;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;6
+2026-11-11 21:02:02.413;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;7
+2026-11-11 21:02:02.413;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;6
+2026-11-11 21:02:07.866;transaction_lab_distributed_test_accounts;active;Lock;transactionid;4
+2026-11-11 21:02:07.866;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:02:07.866;transaction_lab_distributed_test_accounts;idle in transaction;Client;ClientRead;1
+2026-11-11 21:02:07.866;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:02:13.379;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:02:13.379;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;15
+2026-11-11 21:02:13.379;transaction_lab_distributed_test_accounts;idle;IO;WalRead;1
+2026-11-11 21:02:13.379;transaction_lab_distributed_test_accounts;idle in transaction;Client;ClientRead;1
+2026-11-11 21:02:13.379;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:02:18.813;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:02:18.813;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:02:18.813;transaction_lab_distributed_test_accounts;idle in transaction;none;none;1
+2026-11-11 21:02:18.813;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:02:18.813;transaction_lab_distributed_test_transfers;idle in transaction;Client;ClientRead;1
+2026-11-11 21:02:24.303;transaction_lab_distributed_test_accounts;active;Client;ClientRead;2
+2026-11-11 21:02:24.303;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:02:24.303;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;16
+2026-11-11 21:02:24.303;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:02:29.759;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:02:29.759;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:02:29.759;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:02:35.208;transaction_lab_distributed_test_accounts;active;Lock;transactionid;3
+2026-11-11 21:02:35.208;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:02:35.208;transaction_lab_distributed_test_accounts;idle in transaction;Client;ClientRead;1
+2026-11-11 21:02:35.208;transaction_lab_distributed_test_accounts;idle in transaction;none;none;1
+2026-11-11 21:02:35.208;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:02:40.664;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:02:40.664;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:02:40.664;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:02:46.131;transaction_lab_distributed_test_accounts;active;Client;ClientRead;1
+2026-11-11 21:02:46.131;transaction_lab_distributed_test_accounts;active;Lock;transactionid;4
+2026-11-11 21:02:46.131;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:02:46.131;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:02:46.131;transaction_lab_distributed_test_transfers;idle in transaction;Client;ClientRead;1
+2026-11-11 21:02:51.587;transaction_lab_distributed_test_accounts;active;Client;ClientRead;1
+2026-11-11 21:02:51.587;transaction_lab_distributed_test_accounts;active;Lock;transactionid;4
+2026-11-11 21:02:51.587;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:02:51.587;transaction_lab_distributed_test_accounts;idle in transaction;Lock;transactionid;1
+2026-11-11 21:02:51.587;transaction_lab_distributed_test_transfers;active;Client;ClientRead;1
+2026-11-11 21:02:51.587;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:02:57.054;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:02:57.054;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:02:57.054;transaction_lab_distributed_test_accounts;idle in transaction;Lock;transactionid;1
+2026-11-11 21:02:57.054;transaction_lab_distributed_test_transfers;active;none;none;1
+2026-11-11 21:02:57.054;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:03:02.493;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:03:02.493;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:03:02.493;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:03:07.955;transaction_lab_distributed_test_accounts;active;Lock;transactionid;4
+2026-11-11 21:03:07.955;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;19
+2026-11-11 21:03:07.955;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:03:07.955;transaction_lab_distributed_test_transfers;idle;none;none;1
+2026-11-11 21:03:13.414;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:03:13.414;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;16
+2026-11-11 21:03:13.414;transaction_lab_distributed_test_accounts;idle in transaction;Client;ClientRead;1
+2026-11-11 21:03:13.414;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:03:18.853;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:03:18.853;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:03:18.853;transaction_lab_distributed_test_transfers;active;Client;ClientRead;1
+2026-11-11 21:03:18.853;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:03:24.289;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:03:24.289;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;16
+2026-11-11 21:03:24.289;transaction_lab_distributed_test_accounts;idle;none;none;1
+2026-11-11 21:03:24.289;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:03:29.741;transaction_lab_distributed_test_accounts;active;IO;WalWrite;1
+2026-11-11 21:03:29.741;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:03:29.741;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:03:29.741;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:03:35.189;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:03:35.189;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:03:35.189;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:03:40.646;transaction_lab_distributed_test_accounts;active;Lock;transactionid;3
+2026-11-11 21:03:40.646;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;20
+2026-11-11 21:03:40.646;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;19
+2026-11-11 21:03:40.646;transaction_lab_distributed_test_transfers;idle;none;none;1
+2026-11-11 21:03:40.646;transaction_lab_distributed_test_transfers;idle in transaction;Client;ClientRead;1
+2026-11-11 21:03:46.094;transaction_lab_distributed_test_accounts;active;Client;ClientRead;1
+2026-11-11 21:03:46.094;transaction_lab_distributed_test_accounts;active;Lock;transactionid;4
+2026-11-11 21:03:46.094;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:03:46.094;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:03:46.094;transaction_lab_distributed_test_transfers;idle in transaction;IO;WalWrite;1
+2026-11-11 21:03:51.544;transaction_lab_distributed_test_accounts;active;Lock;transactionid;7
+2026-11-11 21:03:51.544;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;14
+2026-11-11 21:03:51.544;transaction_lab_distributed_test_accounts;idle;IO;WalWrite;1
+2026-11-11 21:03:51.544;transaction_lab_distributed_test_accounts;idle in transaction;Client;ClientRead;1
+2026-11-11 21:03:51.544;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:03:51.544;transaction_lab_distributed_test_transfers;idle in transaction;none;none;1
+2026-11-11 21:03:56.994;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:03:56.994;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:03:56.994;transaction_lab_distributed_test_accounts;idle;IO;WalWrite;1
+2026-11-11 21:03:56.994;transaction_lab_distributed_test_transfers;active;Client;ClientRead;1
+2026-11-11 21:03:56.994;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:04:02.435;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:04:02.435;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;16
+2026-11-11 21:04:02.435;transaction_lab_distributed_test_accounts;idle in transaction;none;none;1
+2026-11-11 21:04:02.435;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;22
+2026-11-11 21:04:07.890;transaction_lab_distributed_test_accounts;active;Lock;transactionid;4
+2026-11-11 21:04:07.890;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:04:07.890;transaction_lab_distributed_test_accounts;idle;IO;WalWrite;1
+2026-11-11 21:04:07.890;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:04:07.890;transaction_lab_distributed_test_transfers;idle;none;none;1
+2026-11-11 21:04:13.361;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:04:13.361;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:04:13.361;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:04:13.361;transaction_lab_distributed_test_transfers;idle;none;none;1
+2026-11-11 21:04:18.813;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:04:18.813;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:04:18.813;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;22
+2026-11-11 21:04:24.275;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:04:24.275;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;18
+2026-11-11 21:04:24.275;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;22
+2026-11-11 21:04:29.718;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:04:29.718;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;16
+2026-11-11 21:04:29.718;transaction_lab_distributed_test_accounts;idle in transaction;none;none;1
+2026-11-11 21:04:29.718;transaction_lab_distributed_test_transfers;active;Client;ClientRead;1
+2026-11-11 21:04:29.718;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;20
+2026-11-11 21:04:29.718;transaction_lab_distributed_test_transfers;idle;none;none;1
+2026-11-11 21:04:35.216;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:04:35.216;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;17
+2026-11-11 21:04:35.216;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;22
+2026-11-11 21:04:40.666;transaction_lab_distributed_test_accounts;active;Lock;transactionid;3
+2026-11-11 21:04:40.666;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;19
+2026-11-11 21:04:40.666;transaction_lab_distributed_test_accounts;idle;none;none;1
+2026-11-11 21:04:40.666;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;22
+2026-11-11 21:04:46.123;transaction_lab_distributed_test_accounts;active;Lock;transactionid;5
+2026-11-11 21:04:46.123;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;15
+2026-11-11 21:04:46.123;transaction_lab_distributed_test_accounts;idle;none;none;1
+2026-11-11 21:04:46.123;transaction_lab_distributed_test_accounts;idle in transaction;Client;ClientRead;2
+2026-11-11 21:04:46.123;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;22
+2026-11-11 21:04:51.574;transaction_lab_distributed_test_accounts;active;Lock;transactionid;3
+2026-11-11 21:04:51.574;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;20
+2026-11-11 21:04:51.574;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:04:51.574;transaction_lab_distributed_test_transfers;idle;IO;WalWrite;1
+2026-11-11 21:04:57.051;transaction_lab_distributed_test_accounts;active;Lock;transactionid;6
+2026-11-11 21:04:57.051;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;16
+2026-11-11 21:04:57.051;transaction_lab_distributed_test_accounts;idle in transaction;LWLock;TwoPhaseState;1
+2026-11-11 21:04:57.051;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:05:02.501;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;23
+2026-11-11 21:05:02.501;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;21
+2026-11-11 21:05:08.143;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:05:08.143;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1
+2026-11-11 21:05:13.672;transaction_lab_distributed_test_accounts;idle;Client;ClientRead;2
+2026-11-11 21:05:13.672;transaction_lab_distributed_test_transfers;idle;Client;ClientRead;1

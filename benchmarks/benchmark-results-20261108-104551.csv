@@ -1,0 +1,2 @@
+﻿"Timestamp";"Mode";"Run";"Threads";"PoolSize";"Attempts";"Successful";"Failed";"DurationSeconds";"ThroughputTPS";"AverageLatencyMs";"P50LatencyMs";"P95LatencyMs";"P99LatencyMs";"LogFile"
+"2026-11-08 10:46:37";"single";"1";"2";"20";"50000";"50000";"0";"26,491";"1887,42";"1,06";"0,87";"2,04";"2,65";"20261108-104551-single-t2-r1.log"
