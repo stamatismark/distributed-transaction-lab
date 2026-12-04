@@ -20,7 +20,7 @@ $env:DB_PASSWORD = Read-Host "Enter PostgreSQL password"
 .\mvnw.cmd spring-boot:run "-Pdistributed" "-Dspring-boot.run.profiles=distributed" "-Dspring-boot.run.arguments=--server.port=8081"
 ```
 
-## 4. Run Single-Database Tests
+## 4. Run All Tests (single + distributed)
 
 ```powershell
 .\mvnw.cmd clean test "-Pdistributed"
@@ -28,7 +28,13 @@ $env:DB_PASSWORD = Read-Host "Enter PostgreSQL password"
 
 **Note:** Με την τρέχουσα ρύθμιση, αυτή η εντολή εκτελεί όλα τα tests που ανακαλύπτει το Maven, συμπεριλαμβανομένων των distributed tests.
 
-## 5. Run Distributed Integration Tests
+## 5. Run Single-Database Tests Only
+
+```powershell
+.\mvnw.cmd test "-Dtest=TransferServiceIntegrationTest,TransferRollbackIntegrationTest,TransferConcurrencyIntegrationTest,TransferPerformanceTest"
+```
+
+## 6. Run Distributed Integration Tests
 
 ```powershell
 .\mvnw.cmd test "-Pdistributed" "-Dtest=DistributedTransferIntegrationTest"

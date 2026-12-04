@@ -51,7 +51,11 @@ PostgreSQL + Atomikos implementation.
 
 -   Name: `distributed-transaction-lab`
 -   Local path:
-    `C:\Users\stama\Documents\Διπλωματικη-production\distributed-transaction-lab`
+    `C:\Users\stama\Documents\thesis-production\distributed-transaction-lab`
+    (parent folder renamed from `Διπλωματικη-production` on 2026-12-04)
+-   Version control (2026-12-04): local git repository; tag
+    `baseline-2026-12-04` (commit `23ad8eb`) anchors the as-found state
+    that produced all 2026-11-02 … 2026-11-11 results.
 -   The project is used to benchmark distributed money-transfer-like
     transactions across two PostgreSQL databases.
 -   Git/repository URL was not confirmed in the current conversation. Do
@@ -59,20 +63,37 @@ PostgreSQL + Atomikos implementation.
 
 ### Technology stack (remembered project context)
 
--   Java 21
--   Spring Boot 4.0.8
--   Atomikos 6.0.1
--   PostgreSQL 17
+-   Java 21 — **confirmed via `pom.xml` (2026-12-04)**
+-   Spring Boot 4.0.8 — **confirmed via `pom.xml` (2026-12-04)**
+-   Atomikos 6.0.1 — **confirmed via `pom.xml` (2026-12-04)**
+-   PostgreSQL 17 — **Remembered context --- verify**: the server version
+    is still unrecorded; `capture-environment.ps1` captures
+    `SELECT version()` into `benchmarks\environment-<date>.md` at the
+    start of the benchmark session.
 -   Spring Data JPA / Hibernate
 -   Maven
 -   JUnit
 -   JDBC / XA data sources
 -   PowerShell scripts for benchmark orchestration and monitoring
 
-**Caution:** Confirm exact versions from `pom.xml`, `java -version`, and
-`SELECT version()` before publishing a reproducibility report. These
-versions come from remembered project context, not from the latest
-benchmark console output.
+**Caution (updated 2026-12-04):** Java / Spring Boot / Atomikos versions
+are confirmed from `pom.xml`. The PostgreSQL server version and relevant
+`pg_settings` must still be captured via `capture-environment.ps1`
+before publishing a reproducibility report.
+
+### Effective Atomikos settings (distributed tests)
+
+-   `com.atomikos.icatch.max_actives=100` — set in
+    `src/test/resources/transactions.properties` (the Atomikos 6.0.1
+    default is 50).
+-   `com.atomikos.icatch.default_jta_timeout=10000` and
+    `com.atomikos.icatch.serial_jta_transactions=true` — Atomikos 6.0.1
+    defaults (bundled `transactions-defaults.properties`), not
+    overridden by the project.
+-   `spring.jta.transaction-manager-id=transaction-lab-distributed-tests`
+    and `spring.jta.log-dir=target/atomikos-distributed-tests` — from
+    `src/test/resources/application-distributed-test.properties`
+    (dedicated test TM identity and transaction-log directory).
 
 ### Databases
 
@@ -161,22 +182,36 @@ configuration. It is not yet proof of one particular bottleneck. A
 single repetition per run is insufficient for formal statistical
 confidence; repeat runs and report variance/standard deviation.
 
-### Earlier broader benchmark (remembered context; validate against original result files)
+### Failed run — 2026-11-11 20:49:57 (Confirmed from the log on disk, 2026-12-04)
 
-A prior 30-run comparison was described as: - Threads: 2, 8, 16, 32,
-64 - 50,000 transfers per run - 3 repetitions - Pool size: 20 - All
-1,500,000 transfers succeeded.
+`benchmarks\20261111-204957-distributed-t32-a1000-p20-r1.log` records an
+`ApplicationContext` load failure at 20:50:07 (bean creation failure for
+`accountsDataSource` / `entityManagerFactory`). The run produced no
+result CSV by design — `run-benchmarks.ps1` aborts without writing a
+`benchmark-results-20261111-204957.csv` — so the absence of that CSV is
+expected, not lost data.
 
-Reported mean TPS, single DB vs distributed: - 2 threads: 1,865 vs 246 -
-8 threads: 4,223 vs 302 - 16 threads: 5,041 vs 299 - 32 threads: 5,937
-vs 304 - 64 threads: 6,099 vs 308
+### Earlier broader benchmark (Confirmed by raw CSVs — re-analyzed 2026-12-04)
+
+The 30-run comparison maps to
+`benchmarks\benchmark-results-20261108-104721.csv` (single t2–t64 and
+distributed t2–t32, 3 repetitions each) plus
+`benchmarks\benchmark-results-20261108-114326.csv` (distributed t64):
+- Threads: 2, 8, 16, 32, 64 - 50,000 transfers per run - 3 repetitions -
+Pool size: 20 - All 1,500,000 transfers succeeded.
+
+Mean TPS, single DB vs distributed: - 2 threads: 1,865 vs 246 -
+8 threads: 4,223 vs 302 - 16 threads: 5,041 vs 299 - 32 threads: 5,930
+vs 304 (single mean corrected from the previously mis-transcribed 5,937) -
+64 threads: 6,099 vs 308 (distributed t64 mean 308.39 comes from the
+114326 CSV)
 
 Reported mean latency (ms), single DB vs distributed: - 2 threads: 1.08
 vs 8.13 - 8 threads: 1.90 vs 26.53 - Remaining latency figures were not
 available in the retrieved context. Do not reconstruct or invent them.
 
-Treat the broader benchmark figures as prior assistant/context summary
-until original CSVs are inspected.
+The TPS figures above were re-verified against the two 2026-11-08 CSVs
+on 2026-12-04; the latency figures remain as previously transcribed.
 
 ------------------------------------------------------------------------
 
@@ -211,8 +246,11 @@ Track active, idle, idle-in-transaction sessions and lock/IO waits.
 
 ### Blocking CSV
 
-Earlier expected columns:
-`Timestamp;Database;WaitingPID;WaitEventType;WaitEvent;WaitingQueryAgeMs;WaitingQuery;BlockingPID;BlockingState;BlockingTransactionAgeMs;BlockingQuery`
+Real columns (verified in the CSVs on disk, 2026-12-04):
+`Timestamp;Database;WaitingPID;WaitingState;WaitEventType;WaitEvent;WaitingQueryAgeMs;WaitingQuery;BlockingPID;BlockingState;BlockingTransactionAgeMs;BlockingQuery`
+
+Note: the real header adds `WaitingState` (the waiting session's state)
+immediately after `WaitingPID`, compared to the earlier expected layout.
 
 Purpose: - Use `pg_blocking_pids()` to identify blocked sessions and
 their blockers. - Capture waiting SQL and blocker SQL/state/transaction
@@ -286,9 +324,16 @@ implemented correctly.
 
 ### Prepared transactions CSV
 
-Intended to capture rows from `pg_prepared_xacts`, with fields such
-as: - sample timestamp - database - `gid` - `prepared` - prepared age in
-milliseconds - owner
+Real columns (verified in the CSVs on disk, 2026-12-04):
+`Timestamp;Database;GID;Owner;PreparedUTC;PreparedAgeMs`
+
+Known defect in one historical file:
+`postgres-prepared-20261111-211823.csv` has a malformed `PreparedUTC`
+column (literal `THH24`, e.g. `2026-11-11THH24:18:59.125`) produced by
+a wrong `to_char` format string in the monitor script at that time.
+`PreparedAgeMs` in the same file is valid. The current
+`monitor-postgres.ps1` writes the corrected format; no other file is
+affected.
 
 A direct SQL diagnostic query:
 
@@ -328,11 +373,14 @@ empty at the time `StreamWriter` was constructed. - This is a script
 initialization/path construction bug, not evidence of a PostgreSQL
 failure.
 
-A subsequent assistant claimed to provide a corrected file and user
-later successfully ran the benchmark, but the user did not explicitly
-paste the monitor's successful startup output in the latest exchange. Do
-not assume the current local `monitor-postgres.ps1` is valid. Ask
-for/review its actual contents if further script debugging is needed.
+**Resolved (verified 2026-12-04):** the current
+`monitor-postgres.ps1` on disk was reviewed. It resolves its output
+paths from `$PSScriptRoot` and validates them before opening any CSV
+writer, so the empty-path failure described above is fixed. The same
+review confirmed the corrected `PreparedUTC` format string (see the
+prepared-transactions CSV section above); the historical
+`postgres-prepared-20261111-211823.csv` keeps the defective timestamps
+because it was produced before the fix.
 
 **Very important:** Previous assistant messages included sandbox
 download links for `monitor-postgres.ps1`, but the file path was not
@@ -388,31 +436,63 @@ This suggests contention on `bank_accounts` rows. It is consistent with
 concurrent transfers accessing overlapping accounts, but exact causal
 attribution requires raw CSV and code review.
 
-### Later prepared transaction analysis --- provenance caution
+### Prepared transaction and blocking analysis --- Confirmed by raw CSVs (re-analyzed 2026-12-04)
 
-A later assistant claimed to have inspected two uploaded CSVs and
-reported:
+The raw monitoring CSVs from runs C and D were re-analyzed on 2026-12-04
+directly from the files in `benchmarks\`:
 
-  Metric                                        Accounts DB   Transfers DB
-  ------------------------------------------- ------------- --------------
-  Prepared transaction observations                   1,274          1,276
-  Mean observed prepared age                       17.27 ms       17.04 ms
-  Maximum observed prepared age                    63.02 ms       55.98 ms
-  Samples with `transactionid` waits                    177              0
-  Mean waiting connections in those samples            4.88            ---
-  Maximum waiting connections                             9            ---
+| Metric | Accounts DB | Transfers DB |
+|---|---:|---:|
+| Blocking records, run C (`postgres-blocking-20261111-210940.csv`) | 840 (all blocking rows are accounts-DB rows) | 0 |
+| — of which `BlockingPID = 0` (run C) | 833 | — |
+| — of which nonzero blocker PID (run C) | 7 | — |
+| Blocking records, run D (`postgres-blocking-20261111-211823.csv`) | 864 (all blocking rows are accounts-DB rows) | 0 |
+| — of which `BlockingPID = 0` (run D) | 852 | — |
+| — of which nonzero blocker PID (run D) | 12 | — |
+| Prepared transaction observations (`postgres-prepared-20261111-211823.csv`) | 1,274 | 1,276 |
+| Mean observed prepared age | 17.27 ms | 17.04 ms |
+| Maximum observed prepared age | 63.02 ms | 55.98 ms |
 
-It also claimed: - 840 blocking records total. - 833 records with
-`BlockingPID = 0`. - 7 records with a nonzero blocker PID. - The
-`PreparedUTC` timestamp column appeared malformed (`THH24` literal)
-while `PreparedAgeMs` looked numeric.
+Prepared-age histogram (both databases pooled, 2,550 observations): 888
+observations under 10 ms, none above 100 ms. The
+`postgres-prepared-20261111-211823.csv` `PreparedUTC` column is
+malformed (`THH24` literal, that file only); `PreparedAgeMs` is valid.
 
-**Do not treat these values as verified unless the original CSVs are
-available and re-analysed.** The current user message did not include
-the CSV contents. The assistant's interpretation that PID 0 means
-prepared transaction is a plausible PostgreSQL explanation, but matching
-an individual wait to a specific prepared transaction needs stronger
-evidence.
+The nonzero blocker PIDs in runs C/D belonged to `idle in transaction`
+or `active` accounts-DB backends holding row locks for up to ~735 ms.
+`BlockingPID = 0` remains a plausible indicator of a prepared
+transaction as the blocker, but matching an individual wait to a
+specific prepared transaction still needs stronger evidence (correlate
+`pg_prepared_xacts` GIDs and lock rows as per §6 Step 2).
+
+### Ring access pattern --- Hypothesis (2026-12-04)
+
+**Confirmed in source (2026-12-04):** both benchmark classes generate
+transfer pairs deterministically:
+
+``` java
+fromIndex = index % accountCount;
+toIndex   = (index + 1) % accountCount;
+```
+
+(in `TransferPerformanceBenchmark`, measured loop and warm-up, and in
+the legacy `TransferPerformanceTest`). Consecutive transfers therefore
+always share exactly one account, producing an inherent adjacency lock
+convoy on `bank_accounts` that is independent of account cardinality.
+
+**Confirmed by raw CSVs:** the already-collected cardinality probe is
+flat — `benchmark-results-20261111-202318/-202625/-203000.csv`
+(a100 / a1000 / a5000, 3 repetitions, 10,000 transfers each) all sit at
+approximately 294--300 TPS. This is consistent with the convoy
+explanation: contention is driven by adjacency, not by cardinality.
+
+**Hypothesis:** the ~107 ms average latency and the ~300 TPS distributed
+ceiling are the ring convoy amplified by 2PC — row locks on the shared
+adjacent account are held until phase-2 commit. Little's law is
+consistent: 32 threads / 0.107 s ≈ 299 TPS. The decisive test is the
+planned D3 experiment: the same benchmark with the new
+`-Pattern random` access pattern (two distinct accounts chosen uniformly
+per transfer) instead of the `ring` default.
 
 ### What can safely be concluded now
 
@@ -491,22 +571,22 @@ Note: prepared transactions may have lock rows with `pid IS NULL`.
 Correlate carefully; inspect PostgreSQL version-specific lock fields and
 avoid assuming every NULL PID row is an XA blocker.
 
-### Step 3 --- Test row contention by changing account cardinality only
+### Step 3 --- Cardinality probe: already run and flat (updated 2026-12-04)
 
-Keep all other benchmark parameters fixed: - distributed mode - 32
-threads - 50,000 transfers - 2,000 warm-up - pool size 20 - one
-repetition initially, then repeat for statistical reliability
+A short-scale cardinality probe was run on 2026-11-11 before this
+document was updated: distributed mode, 32 threads, 10,000 transfers,
+2,000 warm-up, pool size 20, 3 repetitions per cardinality, varying only
+accounts (100 / 1,000 / 5,000). Results in
+`benchmark-results-20261111-202318/-202625/-203000.csv`: all
+configurations ≈ 294--300 TPS — flat.
 
-Vary accounts: - 1,000 (baseline) - 5,000 - 10,000
-
-Hypothesis: - If throughput improves and `transactionid` waits fall as
-accounts increase, contention from overlapping account access is likely
-significant. - If throughput remains flat, investigate other bottlenecks
-(XA coordination, database commit/WAL, CPU, connection pool,
-Hibernate/JDBC overhead).
-
-Do not claim this is a definitive test without repeating runs and
-comparing distributions.
+Interpretation: under the ring access pattern (see the §5 hypothesis)
+cardinality does not control contention, because consecutive transfers
+always share an adjacent account regardless of how many accounts exist.
+The remaining useful work on this axis is a10,000 and full-scale
+(50,000-transfer) repetitions only. The decisive contention test is now
+the D3 access-pattern experiment (`-Pattern random` vs a `ring` anchor
+run) from the approved execution plan of 2026-12-04.
 
 ### Step 4 --- Separate 2PC overhead from row contention
 
@@ -605,17 +685,40 @@ lab when continuing this conversation.
 
 ------------------------------------------------------------------------
 
-## 9. Files and evidence the next LLM should request
+## 9. File inventory (updated 2026-12-04)
 
-To continue accurately, ask the user to provide the following current
-files (or inspect them if attached): 1. `monitor-postgres.ps1` ---
-actual current version. 2. `run-benchmarks.ps1`. 3. Benchmark
-implementation source, especially transfer service and transaction
-manager configuration. 4. `pom.xml`. 5. Relevant `application*.yml` /
-properties for both data sources and Atomikos. 6. Raw
-`postgres-activity-*.csv`. 7. Raw `postgres-blocking-*.csv`. 8. Raw
-`postgres-prepared-*.csv`. 9. Latest benchmark result and summary CSV.
-10. PostgreSQL schema/migrations for accounts and transfers.
+The project is now a local git repository (baseline tag
+`baseline-2026-12-04`, commit `23ad8eb`), so the files previously
+requested from the user no longer need to be requested — they are all in
+the repository and were inspected on 2026-12-04:
+
+1.  `monitor-postgres.ps1` --- current version; startup-path bug and
+    `PreparedUTC` format fixed (verified).
+2.  `run-benchmarks.ps1` --- current benchmark driver.
+3.  Benchmark implementation source (`TransferPerformanceBenchmark`,
+    transfer services, Atomikos configuration).
+4.  `pom.xml`.
+5.  `application*.properties` for both data sources and Atomikos
+    (`src\main\resources`, `src\test\resources`).
+6.  Raw monitoring triplets: `postgres-activity-*.csv`,
+    `postgres-blocking-*.csv`, `postgres-prepared-*.csv`.
+7.  Latest benchmark result and summary CSVs.
+8.  `benchmarks\README.md` --- file taxonomy and provenance notes for
+    everything under `benchmarks\`.
+9.  `benchmarks\archive\` --- superseded artifacts (old single-file
+    monitor CSVs, `run-thread-scaling.ps1`, `run-pool-scaling.ps1`,
+    `tmlog8279.log`).
+
+Files that do not exist yet and are created at the start of the next
+benchmark session: - `benchmarks\environment-<date>.md` --- generated by
+`capture-environment.ps1` (Java / Maven / PostgreSQL versions, relevant
+`pg_settings`, CPU/RAM notes). - `db\schema-<dbname>.sql` ---
+`pg_dump --schema-only` of both distributed test databases, generated by
+the same script.
+
+PostgreSQL DDL for the accounts and transfers databases is otherwise not
+stored in the repository; rely on the schema dumps above once they are
+generated.
 
 Do not rely on prior assistant-generated download links; verify files
 and their contents.
@@ -658,26 +761,38 @@ Distributed Transaction Lab.
 
 ------------------------------------------------------------------------
 
-## 11. Compact current-state summary
+## 11. Compact current-state summary (updated 2026-12-04)
 
 **Current baseline:** distributed mode, 32 threads, 50,000 transfers,
 2,000 warm-up, pool size 20, 1,000 accounts. Four reported runs cluster
-around 297 TPS with zero failures.
+around 297 TPS with zero failures. Repository baseline: tag
+`baseline-2026-12-04` (commit `23ad8eb`).
 
-**Main lead:** Accounts DB shows `transactionid` lock waits. A Hibernate
-query using `SELECT ... FOR NO KEY UPDATE` on `bank_accounts` was
-reported among waiting statements. Prepared XA transactions were
-reportedly observed in both databases.
+**Main lead (updated 2026-12-04):** Accounts-DB `transactionid` lock
+waits and Hibernate `SELECT ... FOR NO KEY UPDATE` waiting statements
+are confirmed by the raw blocking CSVs; prepared XA transactions were
+observed in both databases (mean ≈ 17 ms, none above 100 ms). The new
+central hypothesis is the ring access pattern (§5): both benchmark
+classes always pair adjacent accounts (`index % n` and
+`(index + 1) % n`), so consecutive transfers share one account and form
+a lock convoy that 2PC amplifies; Little's law 32 / 0.107 s ≈ 299 TPS
+matches the plateau.
 
 **Unproven:** Whether PID 0 blockers map to prepared transactions in
 each sampled case; whether prepared transaction duration materially
-causes the throughput plateau; whether lock contention is the dominant
-rather than merely one bottleneck.
+causes the throughput plateau; whether the ring convoy is the dominant
+contributor — the decisive test is the D3 random-pattern run.
 
-**Next experiment:** keep all benchmark settings fixed and vary only
-account count (1,000 → 5,000 → 10,000), collecting reliable monitoring
-and multiple repetitions.
+**Cardinality probe: already run and flat** (a100 / a1000 / a5000 ≈
+294--300 TPS; `benchmark-results-20261111-202318/-202625/-203000.csv`).
+Remaining on that axis: a10,000 and full-scale repetitions only.
 
-**Most important next action:** inspect the actual current
-`monitor-postgres.ps1` and raw CSVs before drawing further conclusions
-or generating another replacement script.
+**Next experiment (approved execution plan, 2026-12-04):** the
+clean-slate Part B matrix — `capture-environment.ps1` first, then
+uniform 5-repetition series with `-ResetBetweenRuns`, monitoring +
+`collect-pgstats.ps1` only on the D5 diagnostic runs, and the D3
+`random`-pattern comparison as the decisive evidence.
+
+**Most important next action:** the user runs the Part B benchmark
+session; the implementation agent prepares tooling but must not run
+benchmarks itself.
