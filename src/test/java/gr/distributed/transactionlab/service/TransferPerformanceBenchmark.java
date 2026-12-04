@@ -71,11 +71,21 @@ class TransferPerformanceBenchmark {
         int expectedPoolSize =
                 Integer.getInteger("benchmark.pool-size", 20);
 
+        String accessPattern =
+                System.getProperty("benchmark.pattern", "ring");
+
         assertTrue(threadCount > 0);
         assertTrue(transferCount > 0);
         assertTrue(accountCount >= 2);
         assertTrue(warmupCount >= 0);
         assertTrue(expectedPoolSize > 0);
+
+        assertTrue(
+                "ring".equals(accessPattern)
+                        || "random".equals(accessPattern),
+                "benchmark.pattern must be 'ring' or 'random', got: "
+                        + accessPattern
+        );
 
         boolean distributedMode =
                 transferOperations instanceof DistributedTransferService;
@@ -95,6 +105,7 @@ class TransferPerformanceBenchmark {
         System.out.println("Accounts: " + accountCount);
         System.out.println("Warm-up: " + warmupCount);
         System.out.println("Expected pool size: " + expectedPoolSize);
+        System.out.println("Access pattern: " + accessPattern);
 
         // ---------------------------------------------
         // VERIFY CONNECTION POOL CONFIGURATION
@@ -221,7 +232,8 @@ class TransferPerformanceBenchmark {
                 accountIds,
                 accountCount,
                 warmupCount,
-                threadCount
+                threadCount,
+                accessPattern
         );
 
         System.out.println("Warm-up completed.");
@@ -272,13 +284,16 @@ class TransferPerformanceBenchmark {
                             break;
                         }
 
-                        int fromIndex = index % accountCount;
-                        int toIndex = (index + 1) % accountCount;
+                        int[] pair = selectAccountPair(
+                                accessPattern,
+                                index,
+                                accountCount
+                        );
 
                         CreateTransferRequest request =
                                 new CreateTransferRequest(
-                                        accountIds.get(fromIndex),
-                                        accountIds.get(toIndex),
+                                        accountIds.get(pair[0]),
+                                        accountIds.get(pair[1]),
                                         AMOUNT
                                 );
 
@@ -457,7 +472,8 @@ class TransferPerformanceBenchmark {
             List<Long> accountIds,
             int accountCount,
             int warmupCount,
-            int threadCount
+            int threadCount,
+            String accessPattern
     ) throws Exception {
 
         ExecutorService executor =
@@ -473,13 +489,16 @@ class TransferPerformanceBenchmark {
 
                 futures.add(executor.submit(() -> {
 
-                    int fromIndex = index % accountCount;
-                    int toIndex = (index + 1) % accountCount;
+                    int[] pair = selectAccountPair(
+                            accessPattern,
+                            index,
+                            accountCount
+                    );
 
                     transferOperations.transfer(
                             new CreateTransferRequest(
-                                    accountIds.get(fromIndex),
-                                    accountIds.get(toIndex),
+                                    accountIds.get(pair[0]),
+                                    accountIds.get(pair[1]),
                                     AMOUNT
                             )
                     );
@@ -496,6 +515,48 @@ class TransferPerformanceBenchmark {
 
             executor.shutdownNow();
         }
+    }
+
+    // ---------------------------------------------
+    // TRANSFER PAIR SELECTION
+    // ---------------------------------------------
+
+    /**
+     * Selects the (from, to) account indices for one transfer.
+     *
+     * <p>{@code ring} (default) reproduces the historical workload:
+     * {@code fromIndex = index % accountCount},
+     * {@code toIndex = (index + 1) % accountCount}, so consecutive
+     * transfers always share exactly one account.</p>
+     *
+     * <p>{@code random} picks two distinct accounts uniformly at random
+     * per transfer (from is uniform over all accounts; to is uniform over
+     * the remaining accountCount - 1 accounts).</p>
+     */
+    private static int[] selectAccountPair(
+            String accessPattern,
+            int index,
+            int accountCount
+    ) {
+
+        if ("random".equals(accessPattern)) {
+
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+
+            int fromIndex = random.nextInt(accountCount);
+
+            int toIndex = random.nextInt(accountCount - 1);
+            if (toIndex >= fromIndex) {
+                toIndex++;
+            }
+
+            return new int[]{ fromIndex, toIndex };
+        }
+
+        return new int[]{
+                index % accountCount,
+                (index + 1) % accountCount
+        };
     }
 
     // ---------------------------------------------

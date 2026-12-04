@@ -6,6 +6,9 @@ param(
     [int]$Warmup = 2000,
     [int]$PoolSize = 20,
     [int]$Accounts = 100,
+    [ValidateSet("ring", "random")]
+    [string]$Pattern = "ring",
+    [switch]$ResetBetweenRuns,
     [string[]]$Modes = @("single", "distributed")
 )
 
@@ -55,6 +58,17 @@ foreach ($mode in $Modes) {
     if ($mode -notin @("single", "distributed")) {
         throw "Unsupported mode: $mode"
     }
+}
+
+# Reset requires the application database password. Fail fast, before any
+# benchmark time is invested, when it is missing.
+if ($ResetBetweenRuns -and ($Modes -contains "distributed") -and
+    -not $env:DB_PASSWORD -and -not $env:PGPASSWORD) {
+    throw "DB_PASSWORD (or PGPASSWORD) must be set to use -ResetBetweenRuns with distributed mode."
+}
+
+if ($ResetBetweenRuns -and ($Modes -notcontains "distributed")) {
+    Write-Host "Note: -ResetBetweenRuns has no effect in single mode (ddl-auto=create-drop self-cleans)."
 }
 
 if (-not (Test-Path ".\mvnw.cmd")) {
@@ -139,6 +153,8 @@ Write-Host "Transfers: $Transfers"
 Write-Host "Warm-up: $Warmup"
 Write-Host "Accounts: $Accounts"
 Write-Host "Expected pool size: $PoolSize"
+Write-Host "Access pattern: $Pattern"
+Write-Host "Reset between runs: $($ResetBetweenRuns.IsPresent)"
 Write-Host "Total runs: $totalRuns"
 Write-Host "=========================================="
 
@@ -161,6 +177,7 @@ foreach ($mode in $Modes) {
             Write-Host "Threads: $threadCount"
             Write-Host "Accounts: $Accounts"
             Write-Host "Pool size: $PoolSize"
+            Write-Host "Access pattern: $Pattern"
             Write-Host "Repetition: $run / $Repetitions"
             Write-Host "=========================================="
 
@@ -175,6 +192,21 @@ foreach ($mode in $Modes) {
                 $logName
 
             # ==========================================
+            # RESET TEST DATA (distributed only)
+            # ==========================================
+
+            if ($ResetBetweenRuns -and $mode -eq "distributed") {
+                Write-Host ""
+                Write-Host "Resetting distributed test data before this run..."
+
+                try {
+                    & (Join-Path $PSScriptRoot "reset-test-data.ps1")
+                } catch {
+                    throw "Test data reset failed before run $run (mode=$mode, threads=$threadCount): $($_.Exception.Message)"
+                }
+            }
+
+            # ==========================================
             # MAVEN ARGUMENTS
             # ==========================================
 
@@ -185,7 +217,8 @@ foreach ($mode in $Modes) {
                 "-Dbenchmark.transfers=$Transfers",
                 "-Dbenchmark.warmup=$Warmup",
                 "-Dbenchmark.accounts=$Accounts",
-                "-Dbenchmark.pool-size=$PoolSize"
+                "-Dbenchmark.pool-size=$PoolSize",
+                "-Dbenchmark.pattern=$Pattern"
             )
 
             if ($mode -eq "distributed") {
@@ -276,6 +309,7 @@ foreach ($mode in $Modes) {
                     Threads          = $threadCount
                     Accounts         = $Accounts
                     PoolSize         = $PoolSize
+                    Pattern          = $Pattern
                     Attempts         = $attempts
                     Successful       = $successful
                     Failed           = $failed
@@ -335,7 +369,7 @@ Write-Host "Results saved to: $csvPath"
 # ==========================================
 
 $summary = $results |
-    Group-Object Mode, Threads, Accounts, PoolSize |
+    Group-Object Mode, Threads, Accounts, PoolSize, Pattern |
     ForEach-Object {
 
         $group = $_.Group
@@ -345,6 +379,7 @@ $summary = $results |
             Threads = $group[0].Threads
             Accounts = $group[0].Accounts
             PoolSize = $group[0].PoolSize
+            Pattern = $group[0].Pattern
             Runs = $group.Count
 
             AverageTPS = [math]::Round(
