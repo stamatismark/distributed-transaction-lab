@@ -66,20 +66,19 @@ PostgreSQL + Atomikos implementation.
 -   Java 21 — **confirmed via `pom.xml` (2026-12-04)**
 -   Spring Boot 4.0.8 — **confirmed via `pom.xml` (2026-12-04)**
 -   Atomikos 6.0.1 — **confirmed via `pom.xml` (2026-12-04)**
--   PostgreSQL 17 — **Remembered context --- verify**: the server version
-    is still unrecorded; `capture-environment.ps1` captures
-    `SELECT version()` into `benchmarks\environment-<date>.md` at the
-    start of the benchmark session.
+-   PostgreSQL 17.6 (x86_64-windows, compiled by msvc-19.44.35213) —
+    **confirmed via `SELECT version()` on 2026-12-05**
+    (`benchmarks\environment-20261205.md`).
 -   Spring Data JPA / Hibernate
 -   Maven
 -   JUnit
 -   JDBC / XA data sources
 -   PowerShell scripts for benchmark orchestration and monitoring
 
-**Caution (updated 2026-12-04):** Java / Spring Boot / Atomikos versions
-are confirmed from `pom.xml`. The PostgreSQL server version and relevant
-`pg_settings` must still be captured via `capture-environment.ps1`
-before publishing a reproducibility report.
+**Caution (updated 2026-12-05):** Java / Spring Boot / Atomikos versions
+are confirmed from `pom.xml` (2026-12-04); the PostgreSQL server version
+(17.6) and selected `pg_settings` were captured on 2026-12-05 into
+`benchmarks\environment-20261205.md`.
 
 ### Effective Atomikos settings (distributed tests)
 
