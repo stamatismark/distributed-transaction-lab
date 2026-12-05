@@ -1,0 +1,120 @@
+﻿[INFO] Scanning for projects...
+[INFO] Loaded 24765 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------< gr.distributed:distributed-transaction-lab >-------------
+[INFO] Building distributed-transaction-lab 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ distributed-transaction-lab ---
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ distributed-transaction-lab ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ distributed-transaction-lab ---
+[INFO] Copying 3 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ distributed-transaction-lab ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ distributed-transaction-lab ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+16:55:42.907 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [gr.distributed.transactionlab.service.TransferPerformanceBenchmark]: TransferPerformanceBenchmark does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+16:55:43.012 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration gr.distributed.transactionlab.DistributedTransactionLabApplication for test class gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+16:55:43.086 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [gr.distributed.transactionlab.service.TransferPerformanceBenchmark]: TransferPerformanceBenchmark does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+16:55:43.087 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration gr.distributed.transactionlab.DistributedTransactionLabApplication for test class gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.8)
+
+2026-12-05T16:55:43.362+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] g.d.t.s.TransferPerformanceBenchmark     : Starting TransferPerformanceBenchmark using Java 21.0.12.1 with PID 10636 (started by stama in C:\Users\stama\Documents\thesis-production\distributed-transaction-lab)
+2026-12-05T16:55:43.364+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] g.d.t.s.TransferPerformanceBenchmark     : The following 1 profile is active: "test"
+2026-12-05T16:55:44.003+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-05T16:55:44.049+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 37 ms. Found 3 JPA repository interfaces.
+2026-12-05T16:55:44.601+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-05T16:55:44.702+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.24.Final
+2026-12-05T16:55:45.191+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-05T16:55:45.215+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-05T16:55:45.390+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@54f9326c
+2026-12-05T16:55:45.391+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-05T16:55:45.449+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://localhost:5432/transaction_lab_test]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.6
+	Default catalog/schema: transaction_lab_test/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-05T16:55:46.145+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-05T16:55:46.185+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-05T16:55:46.265+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-05T16:55:47.078+02:00  WARN 10636 --- [distributed-transaction-lab] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-05T16:55:47.669+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-05T16:55:47.748+02:00  INFO 10636 --- [distributed-transaction-lab] [           main] g.d.t.s.TransferPerformanceBenchmark     : Started TransferPerformanceBenchmark in 4.608 seconds (process running for 5.49)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\stama\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+
+===== BENCHMARK CONFIGURATION =====
+Mode: SINGLE DATABASE
+Threads: 8
+Transfers: 50000
+Accounts: 1000
+Warm-up: 2000
+Expected pool size: 20
+Access pattern: ring
+Single DB pool size: 20
+Connection pool configuration: VERIFIED
+Starting warm-up...
+Warm-up completed.
+
+===== PERFORMANCE RESULTS =====
+Mode: SINGLE DATABASE
+Threads: 8
+Attempts: 50000
+Successful: 50000
+Failed: 0
+Duration: 8,162 s
+Throughput: 6126,02 TPS
+Average latency: 1,30 ms
+P50 latency: 1,19 ms
+P95 latency: 2,73 ms
+P99 latency: 4,37 ms
+Success rate: 100,00%
+===============================
+
+Balance consistency: VERIFIED
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.49 s -- in gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  18.374 s
+[INFO] Finished at: 2026-12-05T16:55:58+02:00
+[INFO] ------------------------------------------------------------------------
+
