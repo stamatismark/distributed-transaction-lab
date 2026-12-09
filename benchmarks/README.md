@@ -9,7 +9,12 @@ history — nothing was lost.
 
 All CSVs are semicolon-delimited with a header row. Files written by
 `run-benchmarks.ps1` use the decimal comma of the author's locale; the
-monitoring/collector scripts write decimal points.
+monitoring/collector scripts write decimal points. When parsing the
+`run-benchmarks.ps1` CSVs programmatically, replace `,` with `.` before
+an invariant-culture parse (or parse with the el-GR locale). A bare
+invariant-culture parse is wrong: `"6090,8"` is misread as 60908
+(comma interpreted as group separator) — this trap produced phantom
+outliers during the 2026-12-05 session and was corrected.
 
 | Category | Pattern | Produced by |
 |---|---|---|
