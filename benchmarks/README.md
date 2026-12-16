@@ -25,6 +25,7 @@ outliers during the 2026-12-05 session and was corrected.
 | PostgreSQL statistics | `pgstats-<timestamp>.csv` | `collect-pgstats.ps1` |
 | Environment capture | `environment-<date>.md` | `capture-environment.ps1` |
 | Test DB schemas | `db\schema-<dbname>.sql` (project root `db\`, not this folder) | `capture-environment.ps1` |
+| 2PC phase-timing log | `2pc-debug-t32-a1000-p20-r1.log` (**untracked** — gitignored, kept locally as parsing input; the committed phase-timing summary is the durable evidence) | `run-2pc-debug.cmd` |
 
 Result and summary CSVs generated from 2026-12-04 onward include a
 `Pattern` column (`ring` / `random` access pattern) and files produced

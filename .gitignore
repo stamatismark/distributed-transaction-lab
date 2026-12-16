@@ -36,3 +36,4 @@ build/
 ### Local runtime artifacts ###
 /META-INF/
 tmlog*.log
+benchmarks/2pc-debug-*.log
