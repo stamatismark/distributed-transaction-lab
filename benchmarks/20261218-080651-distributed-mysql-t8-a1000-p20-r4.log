@@ -1,0 +1,175 @@
+﻿[INFO] Scanning for projects...
+[INFO] Loaded 24941 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------< gr.distributed:distributed-transaction-lab >-------------
+[INFO] Building distributed-transaction-lab 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ distributed-transaction-lab ---
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ distributed-transaction-lab ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ distributed-transaction-lab ---
+[INFO] Copying 6 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ distributed-transaction-lab ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ distributed-transaction-lab ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+09:55:23.609 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [gr.distributed.transactionlab.service.TransferPerformanceBenchmark]: TransferPerformanceBenchmark does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+09:55:23.719 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration gr.distributed.transactionlab.DistributedTransactionLabApplication for test class gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+09:55:23.805 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [gr.distributed.transactionlab.service.TransferPerformanceBenchmark]: TransferPerformanceBenchmark does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+09:55:23.808 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration gr.distributed.transactionlab.DistributedTransactionLabApplication for test class gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.8)
+
+2026-12-18T09:55:24.132+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] g.d.t.s.TransferPerformanceBenchmark     : Starting TransferPerformanceBenchmark using Java 21.0.12.1 with PID 6020 (started by stama in C:\Users\stama\Documents\thesis-production\distributed-transaction-lab)
+2026-12-18T09:55:24.134+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] g.d.t.s.TransferPerformanceBenchmark     : The following 2 profiles are active: "distributed", "mysql-distributed-test"
+2026-12-18T09:55:24.701+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-18T09:55:24.701+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-18T09:55:24.742+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 31 ms. Found 2 JPA repository interfaces.
+2026-12-18T09:55:24.953+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-18T09:55:24.953+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JDBC repositories in DEFAULT mode.
+2026-12-18T09:55:24.972+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .RepositoryConfigurationExtensionSupport : Spring Data JDBC - Could not safely identify store assignment for repository candidate interface gr.distributed.transactionlab.repository.BankAccountRepository; If you want this repository to be a JDBC repository, consider annotating your entities with one of these annotations: org.springframework.data.relational.core.mapping.Table.
+2026-12-18T09:55:24.973+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .RepositoryConfigurationExtensionSupport : Spring Data JDBC - Could not safely identify store assignment for repository candidate interface gr.distributed.transactionlab.repository.TransferRepository; If you want this repository to be a JDBC repository, consider annotating your entities with one of these annotations: org.springframework.data.relational.core.mapping.Table.
+2026-12-18T09:55:24.973+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .RepositoryConfigurationExtensionSupport : Spring Data JDBC - Could not safely identify store assignment for repository candidate interface gr.distributed.transactionlab.repository.UserRepository; If you want this repository to be a JDBC repository, consider annotating your entities with one of these annotations: org.springframework.data.relational.core.mapping.Table.
+2026-12-18T09:55:24.974+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 18 ms. Found 0 JDBC repository interfaces.
+No org.slf4j.impl.StaticLoggerBinder found in ClassPath, trying with log4j2...
+2026-12-18T09:55:25.937+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: accounts]
+2026-12-18T09:55:25.996+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.24.Final
+2026-12-18T09:55:26.440+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-18T09:55:26.472+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] org.hibernate.orm.core                   : HHH000490: Using JTA platform [org.hibernate.engine.transaction.jta.platform.internal.AtomikosJtaPlatform]
+2026-12-18T09:55:26.488+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : Loaded jar:file:/C:/Users/stama/.m2/repository/com/atomikos/transactions/6.0.1/transactions-6.0.1.jar!/transactions-defaults.properties
+2026-12-18T09:55:26.489+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : Loaded file:/C:/Users/stama/Documents/thesis-production/distributed-transaction-lab/target/test-classes/transactions.properties
+2026-12-18T09:55:26.495+02:00  WARN 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : Thanks for using Atomikos! This installation is not registered yet. 
+REGISTER FOR FREE at http://www.atomikos.com/Main/RegisterYourDownload and receive:
+- tips & advice 
+- working demos 
+- access to the full documentation 
+- special exclusive bonus offers not available to others 
+- everything you need to get the most out of using Atomikos!
+Thanks for using Atomikos! This installation is not registered yet. 
+REGISTER FOR FREE at http://www.atomikos.com/Main/RegisterYourDownload and receive:
+- tips & advice 
+- working demos 
+- access to the full documentation 
+- special exclusive bonus offers not available to others 
+- everything you need to get the most out of using Atomikos!
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING core version: 6.0.1
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.oltp_max_retries = 5
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.log_base_dir = ./
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.tm_unique_name = 192.168.1.101.tm
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.default_jta_timeout = 300000
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.serial_jta_transactions = true
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.allow_subtransactions = true
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.log_base_name = tmlog
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.oltp_retry_interval = 10000
+2026-12-18T09:55:26.498+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.checkpoint_interval = 500
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.jvm_id = 6020@Stam
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.forget_orphaned_log_entries_delay = 86400000
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.throw_on_heuristic = false
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.log_lock_acquisition_retry_delay = 1000
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.force_shutdown_on_vm_exit = false
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.enable_logging = true
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.feature.207056 = true
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.max_timeout = 300000
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.log_lock_acquisition_max_attempts = 3
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.recovery_delay = 300000
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.logcloud_datasource_name = logCloudDS
+2026-12-18T09:55:26.499+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : USING: com.atomikos.icatch.max_actives = 100
+2026-12-18T09:55:26.500+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] c.a.icatch.provider.imp.AssemblerImp     : Using default (local) logging and recovery...
+2026-12-18T09:55:26.573+02:00  WARN 6020 --- [distributed-transaction-lab] [           main] org.hibernate.orm.deprecation            : HHH90000025: MySQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-18T09:55:26.586+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:mysql://localhost:3306/transaction_lab_distributed_test_accounts_mysql]
+	Database driver: MySQL Connector/J
+	Database dialect: MySQLDialect
+	Database version: 8.4.13
+	Default catalog/schema: transaction_lab_distributed_test_accounts_mysql/undefined
+	Autocommit mode: undefined/unknown
+	Isolation level: REPEATABLE_READ [default REPEATABLE_READ]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-18T09:55:27.318+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'accounts'
+2026-12-18T09:55:27.401+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-18T09:55:29.052+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-18T09:55:29.099+02:00  INFO 6020 --- [distributed-transaction-lab] [           main] g.d.t.s.TransferPerformanceBenchmark     : Started TransferPerformanceBenchmark in 5.231 seconds (process running for 6.244)
+
+==========================================
+DISTRIBUTED TRANSACTION CONFIGURATION
+==========================================
+Transaction Manager: org.springframework.transaction.jta.JtaTransactionManager
+JTA Transaction Manager: VERIFIED
+==========================================
+
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\stama\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+
+===== BENCHMARK CONFIGURATION =====
+Mode: DISTRIBUTED - ATOMIKOS 2PC
+Threads: 8
+Transfers: 50000
+Accounts: 1000
+Warm-up: 2000
+Expected pool size: 20
+Access pattern: ring
+Accounts XA pool size: 20
+Transfers XA pool size: 20
+XA connection pool configuration: VERIFIED
+Starting warm-up...
+Warm-up completed.
+2026-12-18T10:00:26.588+02:00  INFO 6020 --- [distributed-transaction-lab] [     Atomikos:2] c.a.d.xa.XATransactionalResource         : accountsXA: refreshed XAResource
+2026-12-18T10:00:26.607+02:00  INFO 6020 --- [distributed-transaction-lab] [     Atomikos:2] c.a.d.xa.XATransactionalResource         : transfersXA: refreshed XAResource
+
+===== PERFORMANCE RESULTS =====
+Mode: DISTRIBUTED - ATOMIKOS 2PC
+Threads: 8
+Attempts: 50000
+Successful: 50000
+Failed: 0
+Duration: 399,926 s
+Throughput: 125,02 TPS
+Average latency: 63,98 ms
+P50 latency: 63,75 ms
+P95 latency: 93,39 ms
+P99 latency: 104,53 ms
+Success rate: 100,00%
+===============================
+
+Balance consistency: VERIFIED
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 435.4 s -- in gr.distributed.transactionlab.service.TransferPerformanceBenchmark
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  07:19 min
+[INFO] Finished at: 2026-12-18T10:02:38+02:00
+[INFO] ------------------------------------------------------------------------
+
