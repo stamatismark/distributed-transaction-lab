@@ -1,0 +1,6 @@
+﻿"Mode";"Threads";"Accounts";"PoolSize";"Pattern";"Runs";"AverageTPS";"AverageLatencyMs";"AverageP95Ms";"AverageP99Ms"
+"single-mysql";"2";"1000";"20";"ring";"5";"224,66";"8,9";"9,9";"15,34"
+"single-mysql";"8";"1000";"20";"ring";"5";"629,48";"12,75";"23,38";"31,6"
+"single-mysql";"16";"1000";"20";"ring";"5";"958,95";"16,68";"34,59";"45,52"
+"single-mysql";"32";"1000";"20";"ring";"5";"1463,01";"21,86";"48,18";"68,3"
+"single-mysql";"64";"1000";"20";"ring";"5";"1530,25";"41,79";"119,96";"187,99"
