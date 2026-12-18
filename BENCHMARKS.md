@@ -2,258 +2,247 @@
 
 ## Overview
 
-This document presents performance measurements for the single-database transaction implementation of the Distributed Transaction Lab.
+This document presents the performance evaluation of the Distributed
+Transaction Lab: a money-transfer workload executed against a single
+PostgreSQL database (local JDBC transactions, HikariCP) and against two
+PostgreSQL databases coordinated by Atomikos 2PC (XA).
 
-The experiments evaluate how thread concurrency and JDBC connection pool configuration affect transaction throughput, average latency, and tail latency.
+The central question of the thesis is: **how much of the distributed
+mode's throughput ceiling is caused by row-lock contention on
+`bank_accounts`, and how much by XA/2PC coordination overhead?**
 
-The objective is to identify performance tradeoffs under concurrent transactional workloads and establish a baseline for future distributed transaction experiments.
+The clean-slate experiment matrix of 2026-12-05 … 2026-12-14 answers it:
+row-lock contention, account cardinality, and connection pool size are
+all **ruled out** as the binding constraint, while the 2PC coordinator
+window is **confirmed** as the dominant cost. The full evidence chain is
+documented below. All raw result files are committed under `benchmarks\`
+(this dataset supersedes the pre-2026-12-04 results, which are preserved
+in git history at tag `baseline-2026-12-04`).
 
-> **Data provenance note (2026-12-04):** the raw result files behind the tables below (runs of 2026-11-02 … 2026-11-11) are preserved in git history at tag `baseline-2026-12-04` and were removed from the working tree on 2026-12-04 (clean-tree policy). View any of them with `git show baseline-2026-12-04:benchmarks/<file>`, or restore the whole historical folder with `git checkout baseline-2026-12-04 -- benchmarks/`. This document will be regenerated from the post-2026-12-04 dataset.
+## Technology Stack and Environment
 
-## Technology Stack
-
-- Java 21
-- Spring Boot 4.0.8
-- PostgreSQL 17
-- Spring Data JPA / Hibernate
-- HikariCP
-- Maven / JUnit
+- Java 21.0.12.1 (Temurin), Maven 3.10.0
+- Spring Boot 4.0.8, Spring Data JPA / Hibernate 7.2.24
+- Atomikos 6.0.1 (transactions-jdbc/jta jakarta, transactions-spring-boot4-starter)
+- PostgreSQL 17.6, x86_64-windows; `fsync=on`, `synchronous_commit=on`,
+  `max_prepared_transactions=100`, `shared_buffers=128 MB`,
+  `work_mem=4 MB`, `wal_sync_method=open_datasync`
+- Machine: HP Victus laptop, AMD Ryzen 7 8845HS (8 cores / 16 logical),
+  15.3 GB RAM, Windows 11 — full capture in
+  `benchmarks\environment-20261205.md` (including `pg_settings` and
+  `pg_dump --schema-only` dumps of both distributed test databases)
 
 ## Benchmark Methodology
 
-The benchmarks execute concurrent money transfers between bank accounts using the application's transactional service.
+Each measured run executes concurrent money transfers between bank
+accounts through the application's transactional service. The uniform
+protocol across all blocks:
 
-Each measured run uses:
+- 50,000 measured transfers per run, 2,000 warm-up transfers
+- 1,000 accounts, fixed transfer amount of 10
+- 5 repetitions per configuration (anchors use 1)
+- `ring` access pattern by default (the historical workload:
+  consecutive transfers always share an adjacent account pair);
+  `random` where stated (two distinct accounts chosen uniformly)
+- Correctness gate enforced by the driver on every run:
+  attempts = transfers, zero failures, total balance unchanged
+  (`Balance consistency: VERIFIED`)
 
-- 100 bank accounts
-- 2,000 warm-up transfers
-- 50,000 measured transfers
-- A fixed transfer amount of 10
-- A dedicated PostgreSQL test database
-- Verification that the total account balance remains unchanged
+Operational rules: the machine is otherwise idle; measured runs are
+unmonitored (diagnostic collection only in D5); distributed runs reset
+test data before every run (`reset-test-data.ps1`: deletes
+benchmark-created users/accounts, `VACUUM ANALYZE`, `TRUNCATE
+transfers`); single-database runs self-clean via `ddl-auto=create-drop`.
+Anchor runs re-measure a reference configuration when blocks span
+different sessions, quantifying machine-state drift.
 
-Each transfer executes within a Spring-managed database transaction. Account locking is used to prevent concurrent balance updates from causing lost updates.
+Every run is validated and committed in its own git commit; result CSVs
+use decimal commas (parse by replacing `,` with `.` before an
+invariant-culture parse — see `benchmarks\README.md`).
 
-A fixed thread pool executes transfer operations concurrently. The benchmark measures individual operation latency using `System.nanoTime()` and calculates overall throughput based on the measured execution duration.
+## Single-Database Results
 
-### Performance Metrics
+### S1 — Thread scaling (2026-12-05, 25 runs)
 
-The measurements report:
+Pool size 20. Mean ± sample standard deviation over 5 runs.
 
-- **Throughput (TPS):** Completed transfer attempts per second.
-- **Average latency:** Mean elapsed time per transfer operation.
-- **P50 latency:** The median operation latency; 50% of measured operations complete within this time.
-- **P95 latency:** The latency threshold at or below which 95% of measured operations complete.
-- **P99 latency:** The latency threshold at or below which 99% of measured operations complete.
-- **Success rate:** Percentage of transfer attempts completed successfully.
-
-Latency measurements include the execution of the transactional service operation, including database interaction and any waiting occurring within that operation. They do not include time spent waiting in the executor queue before the task begins.
-
-Percentiles are calculated from individual operation latencies using the nearest-rank method.
-
-Each configuration is evaluated across five independent benchmark runs. Reported summary values are arithmetic means of the corresponding per-run metrics, including per-run percentiles.
-
-The results represent application-level measurements obtained in a local test environment, not database-only throughput measurements.
-
-## Experiment 1 — Thread Scaling
-
-**Configuration:**
-
-- HikariCP connection pool size: 20
-- Thread counts: 16, 32, 64
-- Measured transfers per run: 50,000
-- Repetitions per configuration: 5
-
-### Results
-
-| Threads | Mean TPS | Mean latency (ms) | Mean P50 (ms) | Mean P95 (ms) | Mean P99 (ms) |
+| Threads | Mean TPS | Std | Mean latency | Mean P95 | Mean P99 |
 |---|---:|---:|---:|---:|---:|
-| 16 | 6,778.66 | 2.36 | 1.83 | 5.83 | 8.64 |
-| 32 | 6,986.25 | 4.62 | 3.41 | 11.82 | 22.02 |
-| 64 | 7,080.03 | 9.10 | 5.26 | 27.94 | 59.91 |
+| 2 | 2,450.15 | 158.48 | 0.82 ms | 1.55 ms | 2.06 ms |
+| 8 | 6,140.59 | 68.60 | 1.30 ms | 2.75 ms | 4.32 ms |
+| 16 | 7,521.23 | 279.28 | 2.13 ms | 5.09 ms | 7.44 ms |
+| 32 | **8,764.80** | 158.15 | 3.65 ms | 9.03 ms | 16.16 ms |
+| 64 | 8,353.62 | 596.09 | 7.69 ms | 23.25 ms | 49.08 ms |
 
-### Observations
+Throughput saturates at 32 threads (~8.8k TPS); 64 threads yield no
+gain and double the latency tail (oversubscription).
 
-Increasing concurrency from 16 to 32 threads improved mean throughput by approximately 3.1%.
+### S2 — Pool scaling (2026-12-10, 10 runs + anchor)
 
-Increasing concurrency from 32 to 64 threads provided an additional throughput improvement of approximately 1.3%.
+32 threads. The p20 anchor re-measures S1's t32 configuration in the
+same session as p10/p40.
 
-Across the full range from 16 to 64 threads, throughput increased by approximately 4.4%, while average latency increased from 2.36 ms to 9.10 ms.
+| Pool | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| 10 | 6,884.41 | 235.13 | 4.65 ms |
+| 20 (anchor) | **8,149.89** | 295.93 | 3.93 ms |
+| 40 | 7,956.83 | 134.58 | 4.02 ms |
 
-Tail latency increased more substantially:
+Pool 20 is optimal in the 10–40 range. The S2 anchor (8,149.89) vs
+S1's t32 five days earlier (8,764.80) quantifies **−7.0% cross-session
+drift** — the reason every later comparison uses same-session anchors.
 
-- Mean P95 increased from 5.83 ms to 27.94 ms, approximately 4.8 times higher.
-- Mean P99 increased from 8.64 ms to 59.91 ms, approximately 6.9 times higher.
+## Distributed XA Results
 
-These measurements indicate diminishing throughput returns as concurrency increases.
+### D1 — Thread scaling (2026-12-10, 25 runs)
 
-With the connection pool fixed at 20 connections, additional worker threads may experience increased contention for database connections and row-level locks.
+Distributed mode, pool 20, 1,000 accounts, reset before every run.
 
-The benchmark does not separately measure connection acquisition time or lock wait time, so their individual contributions cannot be determined from these results alone.
-
-### Interpretation
-
-Under the tested workload:
-
-- **16 threads** provided the lowest average latency and tail latency.
-- **32 threads** provided moderately higher throughput with increased latency.
-- **64 threads** achieved the highest mean throughput, but with substantially higher P95 and P99 latency.
-
-The results illustrate that increasing concurrency does not necessarily improve transactional performance proportionally.
-
-For latency-sensitive workloads, a lower thread count may provide a more favorable operating point.
-
-## Experiment 2 — Connection Pool Scaling
-
-**Configuration:**
-
-- Worker threads: 32
-- HikariCP connection pool sizes: 10, 20, 40
-- Measured transfers per run: 50,000
-- Repetitions per configuration: 5
-
-The benchmark also verifies the configured connection pool size before recording the results.
-
-### Results
-
-| Pool size | Mean TPS | Mean latency (ms) | Mean P50 (ms) | Mean P95 (ms) | Mean P99 (ms) |
+| Threads | Mean TPS | Std | Mean latency | Mean P95 | Mean P99 |
 |---|---:|---:|---:|---:|---:|
-| 10 | 6,495.94 | 4.98 | 4.17 | 12.24 | 19.04 |
-| 20 | 7,870.35 | 4.08 | 3.01 | 10.57 | 18.61 |
-| 40 | 7,866.10 | 4.09 | 2.95 | 11.03 | 17.38 |
+| 2 | 255.68 | 4.20 | 7.81 ms | 8.93 ms | 15.35 ms |
+| 8 | 317.05 | 4.18 | 25.23 ms | 36.64 ms | 47.52 ms |
+| 16 | 319.39 | 0.26 | 50.08 ms | 78.24 ms | 103.52 ms |
+| 32 | **320.06** | 0.42 | 99.95 ms | 134.54 ms | 170.32 ms |
+| 64 | 319.40 | 0.37 | 200.25 ms | 238.84 ms | 272.07 ms |
 
-### Observations
+A hard plateau at ~320 TPS from 8 threads onward, with near-zero
+variance (std < 1 TPS at t16–t64) and latency scaling linearly with
+thread count — Little's law holds exactly (32 / 0.100 s ≈ 320 TPS). This
+is the signature of a fixed-rate serialization point, not of CPU
+saturation. Compared to single-database t32 (8,764.80 TPS), the
+distributed consistency tax is **~27×** (3.6% of single throughput).
 
-Increasing the connection pool size from 10 to 20 improved mean throughput by approximately 21.2%.
+### D2 — Account cardinality (2026-12-10, 10 runs)
 
-The same change reduced average latency from 4.98 ms to 4.08 ms and improved mean P95 latency from 12.24 ms to 10.57 ms.
+32 threads, pool 20.
 
-Increasing the pool size further from 20 to 40 did not produce a meaningful throughput improvement.
+| Accounts | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| 1,000 (from D1 t32) | 320.06 | 0.42 | 99.95 ms |
+| 5,000 | 321.28 | 2.08 | 99.57 ms |
+| 10,000 | 320.93 | 1.92 | 99.68 ms |
 
-Pool sizes 20 and 40 achieved nearly identical mean throughput:
+Ten times more accounts change nothing. Under the ring pattern the
+convoy would be adjacency-driven anyway, but combined with D3 this row
+completes the picture: contention is not the lever.
 
-- Pool size 20: 7,870.35 TPS
-- Pool size 40: 7,866.10 TPS
+### D3 — Access pattern, the decisive test (2026-12-10, 1 anchor + 5 runs)
 
-Pool size 20 achieved the lowest mean P95 latency, while pool size 40 achieved the lowest mean P99 latency.
+32 threads, pool 20, 1,000 accounts. `random` picks two distinct
+accounts uniformly per transfer, eliminating the ring adjacency.
 
-The mean P99 latency for pool size 40 was approximately 6.6% lower than for pool size 20.
+| Pattern | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| ring (anchor, same hour) | 304.32 | — | 105.11 ms |
+| **random** | **308.12** | 2.48 | 103.82 ms |
 
-However, the difference is relatively small compared with the variation between individual benchmark runs.
+**Randomizing the access pattern does not break the plateau** (+1.2%
+vs its own anchor). If row-lock contention were the binding
+constraint, uncorrelated account pairs would raise throughput
+substantially. They do not. The same-day drift between the D1 t32
+measurement (320.06, 03:18) and the D3 anchor (304.32, 13:14) is −4.9%,
+which is exactly why the anchor exists.
 
-### Interpretation
+### D4 — Pool scaling (2026-12-13, 1 anchor + 10 runs)
 
-Under the tested workload, pool size 20 offered a favorable balance between throughput, average latency, and database connection requirements.
+32 threads, 1,000 accounts.
 
-Pool size 40 did not provide additional throughput despite allowing more concurrent database connections.
+| Pool | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| 10 | 321.98 | 1.30 | 99.35 ms |
+| 20 (anchor, same session) | 324.28 | — | 98.65 ms |
+| 40 | 319.15 | 8.77 | 100.30 ms |
 
-The slightly lower P99 observed with pool size 40 may be relevant to tail-latency-sensitive applications, but additional repetitions and statistical analysis would be required to establish whether this difference is consistent.
+Pool size does not move the plateau (total spread ~1.6%): the pool
+queues workers behind the same serialization point rather than
+becoming one itself.
 
-These results suggest that increasing connection pool capacity beyond the workload's effective requirements does not necessarily improve application throughput.
+### D5 — Monitored diagnostics (2026-12-14, 2 runs)
 
-## Transaction Correctness
+The only runs with monitoring attached
+(`monitor-postgres.ps1` at 1 s + `collect-pgstats.ps1`).
 
-Across the repeated thread-scaling and connection-pool-scaling experiments:
+| Pattern | TPS | Latency | Blocking rows | `transactionid` wait samples | Prepared obs. (mean/max age) |
+|---|---:|---:|---:|---:|---|
+| ring | 318.77 | 100.35 ms | 773 (771 with BlockingPID=0) | 169 | 2,396 (16.05 / 55.14 ms) |
+| random | 320.55 | 99.79 ms | 57 (55 with BlockingPID=0) | 49 | 3,050 (21.32 / 68.79 ms) |
 
-- 30 measured benchmark runs were executed.
-- 1,500,000 measured transfers were attempted.
-- All 1,500,000 transfers completed successfully.
-- No transfer failures were reported.
-- Every benchmark run verified that the total balance across all bank accounts remained unchanged.
+**13× more lock waiting under ring, identical throughput.** The
+`BlockingPID = 0` rows identify prepared transactions (2PC phase 1) as
+the blockers — that is, waiters queue behind the coordinator's window,
+not behind user-row lock holders. `pgstats` collector samples
+(`pg_stat_database` deltas, `pg_stat_wal`, PostgreSQL process CPU) are
+committed alongside.
 
-These results demonstrate successful transactional execution under the tested concurrent workloads.
+### 2PC phase timings (Atomikos DEBUG run, 2026-12-16)
 
-However, successful benchmark execution and balance preservation do not constitute proof of correctness under every possible failure, isolation, or concurrency scenario.
+A dedicated diagnostic run (`run-2pc-debug.cmd`: 5,000 transfers,
+Atomikos DEBUG narrowed to the phase-relevant packages, native file
+redirection; JTA timeout raised to 60 s for the diagnostic only) was
+parsed per transaction by `parse-2pc-phases.ps1` into
+`benchmarks\2pc-phase-timings.csv` (5,500 transactions joined;
+4 branch enlistments, 2 resource prepares and 2 commits each).
 
-Separate integration and rollback tests are required to evaluate transactional behavior under controlled failure conditions.
+| Phase (per transaction) | Median | Mean | P95 |
+|---|---:|---:|---:|
+| branch work end → JTA `commit()` invoked | 0 ms | 0.04 ms | 0 ms |
+| `commit()` → first prepare | 0 ms | 0.29 ms | 1 ms |
+| prepare span (both databases) | 0 ms | 0.25 ms | 1 ms |
+| **coordinator window (last prepare → first commit)** | **20 ms** | **33.16 ms** | **43 ms** |
+| commit span (both databases) | 0 ms | (heavy tail) | 1 ms |
 
-## Limitations
+Caveat: the DEBUG run itself is slowed by logging (effective ~19.5
+TPS), so absolute magnitudes are inflated; the structural finding is
+what matters — the PostgreSQL phases are sub-millisecond on this
+machine, while the coordinator's window between prepare and commit
+(journal write plus orchestration) accounts for essentially all of the
+2PC time. At real load the same window is visible from the database
+side as the prepared-transaction age measured in D5 (~16–21 ms mean).
 
-The experiments have several limitations:
+## Verdict
 
-- Measurements were performed in a local environment rather than a distributed production deployment.
-- Each benchmark run has a relatively short measured duration.
-- The benchmark uses a fixed number of accounts and a fixed transfer amount.
-- The workload does not represent all possible account access patterns or transaction types.
-- JVM warm-up, garbage collection, operating system scheduling, and database activity may influence individual measurements.
-- The benchmark does not separately measure database lock contention, connection acquisition time, or database execution time.
-- Operation latency excludes executor queue waiting time.
-- Thread counts and connection pool sizes were evaluated independently rather than through a complete parameter sweep.
-- The experiment uses five repetitions per configuration, without confidence intervals or statistical significance testing.
-- Mean percentile values are averages of per-run percentiles rather than percentiles calculated from one combined latency distribution.
-- The experiments evaluate a single PostgreSQL database and do not measure distributed transaction coordination overhead.
+| Hypothesis | Experiment | Result | Status |
+|---|---|---|---|
+| Row-lock contention (ring adjacency) dominates | D3: random vs ring anchor | 308.12 vs 304.32 TPS, same hour | **Rejected** |
+| Contention is cardinality-driven | D2: accounts ×10 | flat 320–321 TPS | **Rejected** |
+| Connection pool saturation | D4: pools 10/40 | flat 319–322 TPS | **Rejected** |
+| More threads help | D1: t2→t64 | flat from t8, latency ∝ threads | **Rejected** |
+| XA/2PC coordination overhead is the binding constraint | D3+D2+D4 invariance; D5: 13× more lock waits, same TPS; phase timings: sub-ms DB phases vs ~20 ms coordinator window; prepared age ~17 ms at real load | all consistent | **Confirmed** |
 
-The results should therefore be interpreted as workload-specific measurements, not universal performance limits.
+**Answer to the central question:** the ~320 TPS distributed ceiling is
+**not** caused by row-lock contention on `bank_accounts`. It is the
+price of the 2PC coordination path: each transaction pays a coordinator
+window (~20 ms between the sub-millisecond database phases), capping
+the completion rate at ~320 TPS; worker latency inflates linearly with
+thread count as workers queue behind that point. Relative to the
+single-database baseline the consistency tax is ~27× in throughput
+(8,765 → 320 TPS at 32 threads) or ~96 ms of additional per-transaction
+latency (3.65 → 99.95 ms).
 
-## Reproducing the Experiments
+**Future work:** pinpointing the exact step inside the coordination
+window that consumes the time (candidate explanations include the
+coordinator's journal write and transaction-manager internal locking)
+is left as future investigation. The confirmed conclusion — that the
+2PC coordination window is the binding constraint — does not depend on
+that detail.
 
-### Prerequisites
+## Provenance
 
-- Java 21
-- PostgreSQL 17
-- A running PostgreSQL instance
-- A dedicated benchmark test database
-- Valid database credentials
-- The Maven wrapper included in the project
+| Block | Date | Files | Commit |
+|---|---|---|---|
+| Environment + schemas | 2026-12-05 | `environment-20261205.md`, `db\schema-*.sql` | `4b7cbfd` |
+| S1 | 2026-12-05 | `benchmark-results/summary-20261205-165200.csv` + 25 logs | `21ac7be` |
+| S2 + anchor | 2026-12-10 | 3 result/summary pairs + 15 logs | `7246636` |
+| D1 | 2026-12-10 | `benchmark-results/summary-20261210-015738.csv` + 25 logs | `b28d0fa` |
+| D2 | 2026-12-10 | 2 result/summary pairs + 10 logs | `081fdaf` |
+| D3 | 2026-12-10 | 2 result/summary pairs + 6 logs | `12429eb` |
+| D4 + anchor | 2026-12-13 | 3 result/summary pairs + 11 logs | `4538258` |
+| D5 + tooling | 2026-12-14/16 | 2 monitored runs, monitoring triplets, pgstats, `run-2pc-debug.cmd`, `transactions.properties` (diagnostic JTA timeout) | `6ef9dca` |
+| Phase-timing analysis | 2026-12-16 | `parse-2pc-phases.ps1`, `2pc-phase-timings.csv` | `aee3729` |
 
-The test configuration uses a dedicated PostgreSQL database with Hibernate schema creation and cleanup.
-
-**Do not run the benchmark test profile against a production database or a database containing data that must be preserved.**
-
-Set the database password in the PowerShell session:
-
-```powershell
-$env:DB_PASSWORD = Read-Host "PostgreSQL password"
-```
-
-### Single Benchmark
-
-```powershell
-.\mvnw.cmd test "-Dtest=TransferPerformanceTest" "-Dbenchmark.threads=32" "-Dbenchmark.pool-size=20"
-```
-
-### Repeated Baseline Benchmark
-
-```powershell
-.\run-benchmarks.ps1
-```
-
-### Thread Scaling
-
-```powershell
-.\run-thread-scaling.ps1
-```
-
-### Connection Pool Scaling
-
-```powershell
-.\run-pool-scaling.ps1
-```
-
-### Results
-
-Raw measurement data is stored in the `benchmarks/` directory:
-
-| File | Description |
-|---|---|
-| `benchmark-results.csv` | Repeated baseline benchmark results |
-| `thread-scaling-repeated-results.csv` | Thread scaling measurements |
-| `pool-scaling-results.csv` | Connection pool scaling measurements |
-
-CSV files use semicolon-separated columns and include throughput, average latency, P50, P95, and P99 measurements.
-
-## Conclusion
-
-The experiments demonstrate the relationship between concurrency, throughput, and latency in a transactional PostgreSQL application.
-
-Increasing the number of worker threads produced diminishing throughput improvements while substantially increasing average latency and tail latency.
-
-In particular, increasing concurrency from 16 to 64 threads improved mean throughput by only approximately 4.4%, while mean P99 latency increased by approximately 6.9 times.
-
-Connection pool scaling demonstrated that increasing the pool size from 10 to 20 significantly improved throughput, while increasing it further to 40 produced no meaningful additional throughput benefit.
-
-For the tested workload, a connection pool size of 20 provided a favorable balance between throughput, latency, and connection resource usage.
-
-The inclusion of P50, P95, and P99 measurements provides a more complete performance characterization than average latency alone, particularly under higher concurrency.
-
-Together, these experiments establish a reproducible single-database performance baseline for future work involving multiple databases, distributed transaction coordination, and two-phase commit protocols.
+Historical note: the failed 2026-12-10 benchmark blocks (wrong
+application password entered in a new terminal) produced no CSVs by
+design; those logs were discarded as non-data. The pre-2026-12-04
+dataset (November runs) is preserved in git history at tag
+`baseline-2026-12-04` and is superseded by this clean-slate matrix.
