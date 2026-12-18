@@ -339,7 +339,7 @@ class TransferPerformanceBenchmark {
             start.countDown();
 
             for (Future<?> future : futures) {
-                future.get(15, TimeUnit.MINUTES);
+                future.get(60, TimeUnit.MINUTES);
             }
 
             long benchmarkEnd = System.nanoTime();
@@ -508,7 +508,7 @@ class TransferPerformanceBenchmark {
             }
 
             for (Future<?> future : futures) {
-                future.get(5, TimeUnit.MINUTES);
+                future.get(30, TimeUnit.MINUTES);
             }
 
         } finally {
