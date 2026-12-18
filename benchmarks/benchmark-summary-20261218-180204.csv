@@ -1,0 +1,6 @@
+﻿"Mode";"Threads";"Accounts";"PoolSize";"Pattern";"Runs";"AverageTPS";"AverageLatencyMs";"AverageP95Ms";"AverageP99Ms"
+"distributed-mixed";"2";"1000";"20";"ring";"5";"94,96";"21,05";"23,97";"31,37"
+"distributed-mixed";"8";"1000";"20";"ring";"5";"178,08";"44,91";"68,86";"79,44"
+"distributed-mixed";"16";"1000";"20";"ring";"5";"200,06";"79,96";"120,56";"137,5"
+"distributed-mixed";"32";"1000";"20";"ring";"5";"201,28";"158,93";"213,86";"233,49"
+"distributed-mixed";"64";"1000";"20";"ring";"5";"201,41";"317,56";"374,68";"399,53"
