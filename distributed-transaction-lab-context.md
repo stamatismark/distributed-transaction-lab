@@ -842,4 +842,9 @@ the transaction manager enters a recovery loop. The diagnostic JTA
 timeout is 60 s (`src/test/resources/transactions.properties`); all
 measured blocks ran with the Atomikos 10 s default.
 
-**Most important next action:** thesis writing from `BENCHMARKS.md`.
+**Most important next action:** thesis writing from `BENCHMARKS.md`,
+which now covers the complete homogeneous and heterogeneous evaluation:
+single and distributed PostgreSQL/MySQL configurations, the cross-engine
+plateau ordering (320 → 201 → 149 TPS), and the confirmed central
+finding that the 2PC coordination window — not workload contention —
+sets the distributed ceiling on every engine pairing tested.

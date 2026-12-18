@@ -3,21 +3,27 @@
 ## Overview
 
 This document presents the performance evaluation of the Distributed
-Transaction Lab: a money-transfer workload executed against a single
-PostgreSQL database (local JDBC transactions, HikariCP) and against two
-PostgreSQL databases coordinated by Atomikos 2PC (XA).
+Transaction Lab: a money-transfer workload executed against single and
+paired PostgreSQL and MySQL databases (local JDBC transactions with
+HikariCP; distributed transactions with Atomikos 2PC/XA across
+homogeneous PostgreSQL–PostgreSQL, MySQL–MySQL, and heterogeneous
+MySQL–PostgreSQL pairs).
 
 The central question of the thesis is: **how much of the distributed
 mode's throughput ceiling is caused by row-lock contention on
 `bank_accounts`, and how much by XA/2PC coordination overhead?**
 
-The clean-slate experiment matrix of 2026-12-05 … 2026-12-14 answers it:
-row-lock contention, account cardinality, and connection pool size are
-all **ruled out** as the binding constraint, while the 2PC coordinator
-window is **confirmed** as the dominant cost. The full evidence chain is
-documented below. All raw result files are committed under `benchmarks\`
-(this dataset supersedes the pre-2026-12-04 results, which are preserved
-in git history at tag `baseline-2026-12-04`).
+The clean-slate experiment matrix of 2026-12-05 … 2026-12-14 answers it
+for PostgreSQL: row-lock contention, account cardinality, and connection
+pool size are all **ruled out** as the binding constraint, while the
+2PC coordinator window is **confirmed** as the dominant cost. The
+2026-12-18 multi-engine extension shows the finding generalizes: the
+heterogeneous MySQL–PostgreSQL plateau sits exactly between the two
+homogeneous ones, tracking the engines' commit-path costs. The full
+evidence chain is documented below. All raw result files are committed
+under `benchmarks\` (this dataset supersedes the pre-2026-12-04
+results, which are preserved in git history at tag
+`baseline-2026-12-04`).
 
 ## Technology Stack and Environment
 
@@ -27,6 +33,12 @@ in git history at tag `baseline-2026-12-04`).
 - PostgreSQL 17.6, x86_64-windows; `fsync=on`, `synchronous_commit=on`,
   `max_prepared_transactions=100`, `shared_buffers=128 MB`,
   `work_mem=4 MB`, `wal_sync_method=open_datasync`
+- MySQL 8.4.13 Community Server (Windows); full durability:
+  `innodb_flush_log_at_trx_commit=1`, `sync_binlog=1`, `log_bin=ON`;
+  full captures in `benchmarks\environment-20261205.md` and
+  `benchmarks\environment-mysql-20261218.md` (including selected
+  variables and `pg_dump`/`mysqldump` schema dumps of the test
+  databases)
 - Machine: HP Victus laptop, AMD Ryzen 7 8845HS (8 cores / 16 logical),
   15.3 GB RAM, Windows 11 — full capture in
   `benchmarks\environment-20261205.md` (including `pg_settings` and
@@ -200,6 +212,89 @@ machine, while the coordinator's window between prepare and commit
 2PC time. At real load the same window is visible from the database
 side as the prepared-transaction age measured in D5 (~16–21 ms mean).
 
+## Multi-Engine Comparison (2026-12-18)
+
+The evaluation was extended from PostgreSQL-only to three additional
+configurations on the same machine and protocol: single-database
+MySQL, distributed MySQL–MySQL, and heterogeneous
+MySQL(accounts)–PostgreSQL(transfers). MySQL Server 8.4.13 with full
+durability (`innodb_flush_log_at_trx_commit=1`, `sync_binlog=1`,
+`log_bin=ON`) — captured in `benchmarks\environment-mysql-20261218.md`,
+the deliberate comparable of the PostgreSQL `synchronous_commit=on`
+setting.
+
+Engineering notes (part of the MySQL integration findings):
+
+- **MySQL Connector/J does not support XA branch suspend/resume** the
+  way Atomikos pooling exercises it (`XAER_INVAL` on resume). The fix:
+  hold one physical connection per transaction for the MySQL side
+  (`hibernate.connection.handling_mode=DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION`,
+  applied only when the accounts URL is `jdbc:mysql://`).
+- The benchmark's safety timeouts were raised (30/60-minute futures,
+  5-minute JTA timeout): MySQL's XA path is several times slower per
+  transaction than PostgreSQL's, and the PostgreSQL-sized limits
+  aborted legitimately slow runs.
+- `clean-mysql-xa.ps1` resolves in-doubt prepared transactions left by
+  force-killed runs (their row locks block resets).
+
+### S1-MYSQL — Single-database MySQL thread scaling (25 runs)
+
+| Threads | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| 2 | 224.66 | 1.81 | 8.9 ms |
+| 8 | 629.48 | 41.79 | 12.8 ms |
+| 16 | 958.95 | 10.16 | 16.7 ms |
+| 32 | **1,463.01** | 23.22 | 21.9 ms |
+| 64 | 1,530.25 | 24.36 | 41.8 ms |
+
+MySQL saturates at ~1,500 TPS — **~6× below PostgreSQL's 8,765** under
+equivalent durability: each MySQL commit pays two durable writes
+(InnoDB log + binlog) where PostgreSQL pays one.
+
+### D1-MYSQL — Distributed MySQL–MySQL thread scaling (25 runs)
+
+| Threads | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| 2 | 51.78 | 1.17 | 38.6 ms |
+| 8 | 124.80 | 1.17 | 64.1 ms |
+| 16 | 147.61 | 1.08 | 108.4 ms |
+| 32 | **149.12** | 0.11 | 214.5 ms |
+| 64 | 148.83 | 0.23 | 429.8 ms |
+
+Same plateau signature as PostgreSQL–PostgreSQL, at half the level:
+flat from t16 with razor-thin variance, latency linear in threads
+(Little's law: 32 / 0.215 s ≈ 149 TPS).
+
+### D1-MIXED — Heterogeneous MySQL–PostgreSQL thread scaling (25 runs)
+
+Accounts on MySQL, transfers on PostgreSQL.
+
+| Threads | Mean TPS | Std | Mean latency |
+|---|---:|---:|---:|
+| 2 | 94.96 | 0.89 | 21.1 ms |
+| 8 | 178.08 | 0.15 | 44.9 ms |
+| 16 | 200.06 | 0.34 | 80.0 ms |
+| 32 | **201.28** | 0.04 | 158.9 ms |
+| 64 | 201.41 | 0.14 | 317.6 ms |
+
+### Cross-engine verdict
+
+| Configuration | Single t32 baseline | Distributed plateau | 2PC tax | t32 latency |
+|---|---:|---:|---:|---:|
+| PostgreSQL–PostgreSQL | 8,764.80 | 320.06 | 27.4× | 100.0 ms |
+| MySQL(accounts)–PostgreSQL(transfers) | — | 201.28 | — | 158.9 ms |
+| MySQL–MySQL | 1,463.01 | 149.12 | 9.8× | 214.5 ms |
+
+The heterogeneous plateau sits **between the two homogeneous ones** —
+exactly where the coordination-window model predicts: the 2PC window
+tracks the participating engines' commit paths, and the mixed
+configuration pays the heavy MySQL commit on one side only. The
+plateau ordering (320 → 201 → 149) and the latency ordering
+(100 → 159 → 215 ms) are monotonic and consistent across every thread
+count, confirming that the central finding — **the distributed ceiling
+is the price of the 2PC coordination path, not of workload contention**
+— generalizes across database engines and engine mixtures.
+
 ## Verdict
 
 | Hypothesis | Experiment | Result | Status |
@@ -240,6 +335,11 @@ that detail.
 | D4 + anchor | 2026-12-13 | 3 result/summary pairs + 11 logs | `4538258` |
 | D5 + tooling | 2026-12-14/16 | 2 monitored runs, monitoring triplets, pgstats, `run-2pc-debug.cmd`, `transactions.properties` (diagnostic JTA timeout) | `6ef9dca` |
 | Phase-timing analysis | 2026-12-16 | `parse-2pc-phases.ps1`, `2pc-phase-timings.csv` | `aee3729` |
+| Multi-engine smokes (MySQL, mixed) | 2026-12-18 | 2 result/summary pairs + 2 logs | `83e4b08` |
+| S1-MYSQL | 2026-12-18 | `benchmark-results/summary-20261218-063339.csv` + 25 logs | `296e48d` |
+| D1-MYSQL | 2026-12-18 | `benchmark-results/summary-20261218-080651.csv` + 25 logs | `63f355c` |
+| D1-MIXED | 2026-12-18 | `benchmark-results/summary-20261218-180204.csv` + 25 logs | `97afb7a` |
+| MySQL environment | 2026-12-18 | `environment-mysql-20261218.md`, server schema dumps | `bd5812e` |
 
 Historical note: the failed 2026-12-10 benchmark blocks (wrong
 application password entered in a new terminal) produced no CSVs by
