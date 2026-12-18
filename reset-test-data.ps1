@@ -102,29 +102,34 @@ function Invoke-MySqlCapture {
 # PASSWORD (DB_PASSWORD / PGPASSWORD / MYSQL_PWD)
 # ==========================================
 
-# The application user 'transaction_app' is expected to have the
-# SAME password on PostgreSQL and MySQL (that is what the benchmark
-# profiles assume via ${DB_PASSWORD}).
+# Each engine's password env is filled independently from
+# DB_PASSWORD (or a single prompt when DB_PASSWORD is absent) —
+# a leftover MYSQL_PWD/PGPASSWORD from earlier commands must not
+# prevent the other engine from getting its password.
 $passwordSetByScript = $false
-if (-not $env:PGPASSWORD -and -not $env:MYSQL_PWD) {
+if ($needsPg -and -not $env:PGPASSWORD) {
     if ($env:DB_PASSWORD) {
-        if ($needsPg) { $env:PGPASSWORD = $env:DB_PASSWORD }
-        if ($needsMySql) { $env:MYSQL_PWD = $env:DB_PASSWORD }
+        $env:PGPASSWORD = $env:DB_PASSWORD
     } else {
-        $secure = Read-Host "Enter the transaction_app password" -AsSecureString
-        $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-        try {
-            $value = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
-            if ($needsPg) { $env:PGPASSWORD = $value }
-            if ($needsMySql) { $env:MYSQL_PWD = $value }
+        $value = Read-Host "Enter the transaction_app password"
+        if ([string]::IsNullOrWhiteSpace($value)) { throw "The transaction_app password cannot be empty." }
+        $env:PGPASSWORD = $value
+        $passwordSetByScript = $true
+    }
+}
+if ($needsMySql -and -not $env:MYSQL_PWD) {
+    if ($env:DB_PASSWORD) {
+        $env:MYSQL_PWD = $env:DB_PASSWORD
+    } else {
+        if (-not $env:PGPASSWORD) {
+            $value = Read-Host "Enter the transaction_app password"
+            if ([string]::IsNullOrWhiteSpace($value)) { throw "The transaction_app password cannot be empty." }
+            $env:MYSQL_PWD = $value
             $passwordSetByScript = $true
-        } finally {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+        } else {
+            $env:MYSQL_PWD = $env:PGPASSWORD
         }
     }
-} else {
-    if ($needsPg -and $env:PGPASSWORD) { if (-not $env:PGPASSWORD) { $env:PGPASSWORD = $env:DB_PASSWORD } }
-    if ($needsMySql -and -not $env:MYSQL_PWD -and $env:DB_PASSWORD) { $env:MYSQL_PWD = $env:DB_PASSWORD }
 }
 
 # ==========================================
