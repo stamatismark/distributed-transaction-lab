@@ -6,6 +6,7 @@ import gr.distributed.transactionlab.entity.User;
 import gr.distributed.transactionlab.repository.TransferRepository;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -35,7 +36,11 @@ public class DistributedJpaConfig {
 
     @Bean(name = "entityManagerFactory")
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(
-            @Qualifier("accountsDataSource") DataSource accountsDataSource) {
+            @Qualifier("accountsDataSource") DataSource accountsDataSource,
+            @Value(
+                    "${distributed.datasource.accounts.dialect:"
+                            + "org.hibernate.dialect.PostgreSQLDialect}"
+            ) String accountsDialect) {
 
         LocalContainerEntityManagerFactoryBean factory =
                 new LocalContainerEntityManagerFactoryBean();
@@ -47,19 +52,14 @@ public class DistributedJpaConfig {
         HibernateJpaVendorAdapter vendorAdapter =
                 new HibernateJpaVendorAdapter();
 
-        vendorAdapter.setDatabasePlatform(
-                "org.hibernate.dialect.PostgreSQLDialect"
-        );
+        vendorAdapter.setDatabasePlatform(accountsDialect);
 
         factory.setJpaVendorAdapter(vendorAdapter);
 
         // Explicit Hibernate configuration
         Map<String, Object> jpaProperties = new HashMap<>();
 
-        jpaProperties.put(
-                "hibernate.dialect",
-                "org.hibernate.dialect.PostgreSQLDialect"
-        );
+        jpaProperties.put("hibernate.dialect", accountsDialect);
 
         factory.setJpaPropertyMap(jpaProperties);
 

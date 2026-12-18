@@ -166,7 +166,34 @@ Last, the 2PC phase-timing run (keep its DEBUG log):
 .\mvnw.cmd test "-Dtest=TransferPerformanceBenchmark" "-Pdistributed" "-Dspring.profiles.active=distributed,distributed-test" "-Dbenchmark.threads=32" "-Dbenchmark.transfers=50000" "-Dbenchmark.warmup=2000" "-Dbenchmark.pool-size=20" "-Dbenchmark.accounts=1000" "-Dlogging.level.com.atomikos=DEBUG"
 ```
 
-## 8. Reset Test Data (manual — rarely needed)
+### Multi-engine blocks (MySQL / heterogeneous, 2026-12-18)
+
+Engine support: the XA datasource factory selects PostgreSQL or MySQL
+from the JDBC url, so three additional configurations run from the
+same driver. Protocol identical to the PostgreSQL blocks.
+
+**S1-MYSQL — single-database MySQL thread scaling:**
+
+```powershell
+.\run-benchmarks.ps1 -Modes single-mysql -Threads 2,8,16,32,64 -Repetitions 5 -Transfers 50000 -Warmup 2000 -PoolSize 20 -Accounts 1000
+```
+
+**D1-MYSQL — distributed MySQL-MySQL thread scaling (Atomikos 2PC):**
+
+```powershell
+.\run-benchmarks.ps1 -Modes distributed-mysql -Threads 2,8,16,32,64 -Repetitions 5 -Transfers 50000 -Warmup 2000 -PoolSize 20 -Accounts 1000 -ResetBetweenRuns
+```
+
+**D1-MIXED — heterogeneous thread scaling (accounts on MySQL, transfers on PostgreSQL):**
+
+```powershell
+.\run-benchmarks.ps1 -Modes distributed-mixed -Threads 2,8,16,32,64 -Repetitions 5 -Transfers 50000 -Warmup 2000 -PoolSize 20 -Accounts 1000 -ResetBetweenRuns
+```
+
+The reset before each distributed run cleans the correct engine per
+side (MySQL accounts / MySQL or PostgreSQL transfers) automatically.
+
+## 8. Reset Test Data (manual - rarely needed)
 
 ```powershell
 .\reset-test-data.ps1
@@ -174,13 +201,60 @@ Last, the 2PC phase-timing run (keep its DEBUG log):
 
 Deletes the users and bank accounts whose email matches
 `benchmark-%` / `performance-%` from the accounts database (followed by
-`VACUUM ANALYZE`), and runs `TRUNCATE transfers` on the transfers
-database. Not needed before single-mode runs.
+`VACUUM ANALYZE` on PostgreSQL / `ANALYZE TABLE` on MySQL), and runs
+`TRUNCATE transfers` on the transfers database. Not needed before
+single-mode runs. Engine selection is automatic when invoked through
+`run-benchmarks.ps1`; manually you can force it:
+
+```powershell
+.\reset-test-data.ps1 -AccountsEngine mysql -TransfersEngine pg   # mixed
+.\reset-test-data.ps1 -AccountsEngine mysql -TransfersEngine mysql
+```
+
+## 9. MySQL Setup and Verification
+
+**One-time, after installing MySQL Server (Community 8.4 LTS
+recommended - not MariaDB):**
+
+```powershell
+.\setup-mysql.ps1
+```
+
+It prompts for the **root** password, then asks you to choose the
+password for MySQL user `transaction_app` — **use the same password as
+the PostgreSQL `transaction_app` user**: the benchmark profiles pass
+one `${DB_PASSWORD}` to both engines. It creates the three test
+databases, the application user, the `XA_RECOVER_ADMIN` grant (Atomikos
+recovery needs it), and applies `db\schema-mysql-*.sql`.
+
+**Per-session MySQL verification (optional but recommended before
+MySQL benchmark blocks):**
+
+```powershell
+$env:MYSQL_PWD = $env:DB_PASSWORD
+& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -h localhost -P 3306 -u transaction_app -D transaction_lab_test_mysql -N -B -e "SELECT 'OK';"
+```
+
+Expected answer: `OK` (adjust the client path if your installation
+folder differs; `mysql.exe` is also found automatically when on PATH).
+Remove `Env:\MYSQL_PWD` afterwards if you like.
+
+**Environment capture for the MySQL section (once per session):**
+
+```powershell
+.\capture-mysql-environment.ps1
+```
+
+Records server version, durability/XA-relevant variables
+(`innodb_flush_log_at_trx_commit`, `sync_binlog`, `log_bin`, ...) and
+schema dumps into `benchmarks\environment-mysql-<date>.md` — it asks
+for the **root** password.
 
 ## Notes
 
 - The database password is never stored in GitHub or in project files.
 - To stop the application, press `Ctrl + C`.
-- Environment capture (versions, `pg_settings`, schema dumps):
-  `.\capture-environment.ps1` — it asks for the **postgres** password.
+- Environment capture for PostgreSQL (versions, `pg_settings`, schema
+  dumps): `.\capture-environment.ps1` — it asks for the **postgres**
+  password. For MySQL: `.\capture-mysql-environment.ps1` (section 9).
 - Script and result documentation: see `benchmarks\README.md`.

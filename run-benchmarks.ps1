@@ -55,20 +55,21 @@ if ($Modes.Count -eq 0) {
 }
 
 foreach ($mode in $Modes) {
-    if ($mode -notin @("single", "distributed")) {
+    if ($mode -notin @("single", "distributed", "single-mysql", "distributed-mysql", "distributed-mixed")) {
         throw "Unsupported mode: $mode"
     }
 }
 
 # Reset requires the application database password. Fail fast, before any
 # benchmark time is invested, when it is missing.
-if ($ResetBetweenRuns -and ($Modes -contains "distributed") -and
-    -not $env:DB_PASSWORD -and -not $env:PGPASSWORD) {
-    throw "DB_PASSWORD (or PGPASSWORD) must be set to use -ResetBetweenRuns with distributed mode."
+$distributedModesPresent = @($Modes | Where-Object { $_ -like "distributed*" })
+if ($ResetBetweenRuns -and $distributedModesPresent.Count -gt 0 -and
+    -not $env:DB_PASSWORD -and -not $env:PGPASSWORD -and -not $env:MYSQL_PWD) {
+    throw "DB_PASSWORD (or PGPASSWORD/MYSQL_PWD) must be set to use -ResetBetweenRuns with distributed modes."
 }
 
-if ($ResetBetweenRuns -and ($Modes -notcontains "distributed")) {
-    Write-Host "Note: -ResetBetweenRuns has no effect in single mode (ddl-auto=create-drop self-cleans)."
+if ($ResetBetweenRuns -and $distributedModesPresent.Count -eq 0) {
+    Write-Host "Note: -ResetBetweenRuns has no effect in single modes (ddl-auto=create-drop self-cleans)."
 }
 
 if (-not (Test-Path ".\mvnw.cmd")) {
@@ -192,15 +193,22 @@ foreach ($mode in $Modes) {
                 $logName
 
             # ==========================================
-            # RESET TEST DATA (distributed only)
+            # RESET TEST DATA (distributed modes only)
             # ==========================================
 
-            if ($ResetBetweenRuns -and $mode -eq "distributed") {
+            if ($ResetBetweenRuns -and $mode -like "distributed*") {
                 Write-Host ""
                 Write-Host "Resetting distributed test data before this run..."
 
+                $resetArguments = @{}
+                if ($mode -eq "distributed-mysql") {
+                    $resetArguments = @{ AccountsEngine = "mysql"; TransfersEngine = "mysql" }
+                } elseif ($mode -eq "distributed-mixed") {
+                    $resetArguments = @{ AccountsEngine = "mysql"; TransfersEngine = "pg" }
+                }
+
                 try {
-                    & (Join-Path $PSScriptRoot "reset-test-data.ps1")
+                    & (Join-Path $PSScriptRoot "reset-test-data.ps1") @resetArguments
                 } catch {
                     throw "Test data reset failed before run $run (mode=$mode, threads=$threadCount): $($_.Exception.Message)"
                 }
@@ -221,14 +229,30 @@ foreach ($mode in $Modes) {
                 "-Dbenchmark.pattern=$Pattern"
             )
 
-            if ($mode -eq "distributed") {
+            switch ($mode) {
 
-                $mavenArgs += "-Pdistributed"
-                $mavenArgs += "-Dspring.profiles.active=distributed,distributed-test"
+                "distributed" {
+                    $mavenArgs += "-Pdistributed"
+                    $mavenArgs += "-Dspring.profiles.active=distributed,distributed-test"
+                }
 
-            } else {
+                "distributed-mysql" {
+                    $mavenArgs += "-Pdistributed"
+                    $mavenArgs += "-Dspring.profiles.active=distributed,mysql-distributed-test"
+                }
 
-                $mavenArgs += "-Dspring.profiles.active=test"
+                "distributed-mixed" {
+                    $mavenArgs += "-Pdistributed"
+                    $mavenArgs += "-Dspring.profiles.active=distributed,mixed-distributed-test"
+                }
+
+                "single" {
+                    $mavenArgs += "-Dspring.profiles.active=test"
+                }
+
+                "single-mysql" {
+                    $mavenArgs += "-Dspring.profiles.active=mysql-test"
+                }
             }
 
             # ==========================================
