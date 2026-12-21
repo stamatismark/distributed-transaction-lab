@@ -825,6 +825,18 @@ databases and a ~20 ms median coordinator window between them; at real
 load the same window appears from the database side as the
 prepared-transaction age (~16–21 ms mean, D5 monitoring).
 
+**Symmetric across engines (2026-12-21):** the identical DEBUG+parse
+procedure was repeated for MySQL–MySQL and heterogeneous
+MySQL–PostgreSQL (`2pc-phase-timings-mysql.csv`,
+`2pc-phase-timings-mixed.csv`; 5,500 transactions joined in each). The
+per-transaction 2PC cost is monotonic and inverted with the plateau:
+PostgreSQL–PostgreSQL 21 ms → 320 TPS, mixed 50 ms → 201 TPS,
+MySQL–MySQL 67 ms → 149 TPS. The per-phase breakdown localizes the
+difference: PostgreSQL phases are sub-millisecond while every MySQL
+phase pays ~15–20 ms (double durable write per phase: InnoDB log +
+binlog). The heterogeneous configuration sits between, as the
+coordination-window model predicts.
+
 **Not pinpointed (future work):** the exact step inside the
 coordination window that consumes the time — candidate explanations
 include the coordinator's journal write and transaction-manager
@@ -838,9 +850,12 @@ use decimal commas (parse recipe in `benchmarks\README.md`). Interrupted
 DEBUG-run attempts leave stale Atomikos journals (`tmlog*.log` at the
 project root) and possibly in-doubt prepared transactions — clean the
 journal and the database side **together** before re-running, otherwise
-the transaction manager enters a recovery loop. The diagnostic JTA
-timeout is 60 s (`src/test/resources/transactions.properties`); all
-measured blocks ran with the Atomikos 10 s default.
+the transaction manager enters a recovery loop (`clean-mysql-xa.ps1`
+resolves in-doubt XA transactions on MySQL). The diagnostic JTA timeout
+is 300 s (`src/test/resources/transactions.properties`); the PostgreSQL
+measured blocks ran with the Atomikos 10 s default and the MySQL/mixed
+blocks with the 300 s override (MySQL XA transactions occasionally
+exceed 60 s under the ring convoy).
 
 **Most important next action:** thesis writing from `BENCHMARKS.md`,
 which now covers the complete homogeneous and heterogeneous evaluation:

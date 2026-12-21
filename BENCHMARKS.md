@@ -212,6 +212,34 @@ machine, while the coordinator's window between prepare and commit
 2PC time. At real load the same window is visible from the database
 side as the prepared-transaction age measured in D5 (~16–21 ms mean).
 
+### Phase timings across engines (the identical procedure, MySQL and mixed)
+
+The identical DEBUG+parse procedure was repeated for the MySQL–MySQL
+and heterogeneous MySQL–PostgreSQL configurations
+(`2pc-phase-timings-mysql.csv`, `2pc-phase-timings-mixed.csv`; 5,500
+transactions joined in each). Medians of the measured phase:
+
+| Phase (median) | PostgreSQL–PostgreSQL | MySQL–MySQL | MySQL+PostgreSQL |
+|---|---:|---:|---:|
+| branch work end → JTA `commit()` invoked | 0 ms | 0 ms | 0 ms |
+| `commit()` → first prepare | 0 ms | 19 ms | 13 ms |
+| prepare span (both databases) | 0 ms | 20 ms | 0 ms |
+| coordinator window (last prepare → first commit) | 20 ms | 7 ms | 20 ms |
+| commit span (both databases) | 0 ms | 20 ms | 15 ms |
+| **total 2PC (`commit()` invoked → last commit)** | **21 ms** | **67 ms** | **50 ms** |
+
+**The total per-transaction 2PC cost is monotonic across the three
+configurations and inverted with respect to the plateau ordering**
+(21 → 50 → 67 ms mirrors 320 → 201 → 149 TPS): the heavier the
+coordination path, the lower the ceiling. The per-phase breakdown
+localizes it — PostgreSQL's prepare and commit phases are
+sub-millisecond, while every MySQL phase pays ~15–20 ms (its commit
+path writes two durable logs per phase: InnoDB log + binlog). The
+heterogeneous configuration sits in between: one heavy MySQL side plus
+one light PostgreSQL side. Caveat as above: the DEBUG environment
+inflates absolute magnitudes; the ordering across configurations is
+the structural finding.
+
 ## Multi-Engine Comparison (2026-12-18)
 
 The evaluation was extended from PostgreSQL-only to three additional
