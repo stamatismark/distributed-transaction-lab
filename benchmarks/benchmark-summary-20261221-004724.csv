@@ -1,0 +1,2 @@
+﻿"Mode";"Threads";"Accounts";"PoolSize";"Pattern";"Runs";"AverageTPS";"AverageLatencyMs";"AverageP95Ms";"AverageP99Ms"
+"distributed-mysql";"32";"1000";"20";"ring";"1";"148,51";"215,41";"273,02";"295,43"
