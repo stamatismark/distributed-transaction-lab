@@ -52,14 +52,15 @@ public class DistributedDataSourceConfig {
             @Value("${distributed.datasource.accounts.url}") String url,
             @Value("${distributed.datasource.accounts.username}") String username,
             @Value("${distributed.datasource.accounts.password}") String password,
-            @Value("${benchmark.pool-size:20}") int poolSize) {
+            @Value("${benchmark.pool-size:20}") int poolSize,
+            @Value("${distributed.datasource.borrow-timeout:30}") int borrowTimeout) {
 
         AtomikosDataSourceBean dataSource = new AtomikosDataSourceBean();
         dataSource.setUniqueResourceName("accountsXA");
         dataSource.setXaDataSource(createXaDataSource(url, username, password));
         dataSource.setMinPoolSize(Math.min(5, poolSize));
         dataSource.setMaxPoolSize(poolSize);
-        dataSource.setBorrowConnectionTimeout(30);
+        dataSource.setBorrowConnectionTimeout(borrowTimeout);
 
         return dataSource;
     }
@@ -69,14 +70,15 @@ public class DistributedDataSourceConfig {
             @Value("${distributed.datasource.transfers.url}") String url,
             @Value("${distributed.datasource.transfers.username}") String username,
             @Value("${distributed.datasource.transfers.password}") String password,
-            @Value("${benchmark.pool-size:20}") int poolSize) {
+            @Value("${benchmark.pool-size:20}") int poolSize,
+            @Value("${distributed.datasource.borrow-timeout:30}") int borrowTimeout) {
 
         AtomikosDataSourceBean dataSource = new AtomikosDataSourceBean();
         dataSource.setUniqueResourceName("transfersXA");
         dataSource.setXaDataSource(createXaDataSource(url, username, password));
         dataSource.setMinPoolSize(Math.min(5, poolSize));
         dataSource.setMaxPoolSize(poolSize);
-        dataSource.setBorrowConnectionTimeout(30);
+        dataSource.setBorrowConnectionTimeout(borrowTimeout);
 
         return dataSource;
     }
