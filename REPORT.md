@@ -855,15 +855,12 @@ configuration, documented here for reproducibility:
   Atomikos journal writes and internal transaction-manager locking are
   the candidates. Profiling the transaction manager during a plateau
   run is future work; the verdict does not depend on that detail.
-- Only one heterogeneous direction was measured (MySQL accounts,
-  PostgreSQL transfers).
 - All measurements come from one laptop; comparisons are controlled
   with anchors and a uniform protocol, but absolute numbers are
   machine-specific, and differences of a few percent are within
   noise.
-- Future work: other database engines, other isolation/consistency
-  configurations, and fault injection at scale (crash or network
-  faults during the prepared phase).
+- Future work: other database engines and other isolation/consistency
+  configurations.
 
 ---
 
