@@ -129,7 +129,8 @@ COPY (
         gid,
         database,
         owner,
-        to_char(prepared AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS prepared_utc,
+        to_char(prepared AT TIME ZONE 'UTC', 'YYYY-MM-DD') || 'T' ||
+            to_char(prepared AT TIME ZONE 'UTC', 'HH24:MI:SS.MS') AS prepared_utc,
         ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - prepared))::numeric * 1000, 2)::text AS prepared_age_ms
     FROM pg_prepared_xacts
     WHERE database = current_database()
