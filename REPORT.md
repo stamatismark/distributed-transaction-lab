@@ -494,8 +494,8 @@ Windows 11 Home (10.0.26200). Software: Java 21.0.12.1 (Temurin),
 Maven 3.10.0, Spring Boot 4.0.8, Hibernate 7.2.24, Atomikos 6.0.1,
 PostgreSQL 17.6, MySQL 8.4.13.
 
-Durability settings are listed in Section 2.5 and in `BENCHMARKS.md`;
-they are recorded in the environment captures
+Durability settings are listed in Section 2.5; the full server
+configuration is recorded in the environment captures
 `benchmarks/environment/environment-postgresql.md` and
 `benchmarks/environment/environment-mysql.md`.
 
@@ -552,8 +552,7 @@ Unless stated otherwise every measured run uses:
 Per configuration: mean and sample standard deviation (n−1) of the
 five per-run throughput values; mean of the per-run average latency
 and percentiles. Anchors are single runs. The result CSVs contain all
-per-run values; `BENCHMARKS.md` and the analysis tables contain the
-aggregates.
+per-run values; the tables in Section 5 contain the aggregates.
 
 ### 4.5 Experimental controls
 
@@ -579,17 +578,16 @@ the driver and analysis scripts, and the curated dataset. Environment
 captures (`benchmarks/environment/`), schema dumps (`db/`) and the
 dataset layout with file formats and known caveats
 (`benchmarks/README.md`) document everything required to re-run or
-audit the evaluation. The full result tables with per-run statistics
-are in `BENCHMARKS.md`; the operational commands are in `COMMANDS.md`.
+audit the evaluation. The operational commands are in `COMMANDS.md`.
 
 ---
 
 ## 5. Results
 
-All numbers below are aggregated from the curated dataset;
-`BENCHMARKS.md` contains the full tables and caveats. Values are mean
-± sample standard deviation over five runs unless marked "anchor"
-(one run).
+All numbers below are aggregated from the curated dataset
+(`benchmarks/README.md` documents its layout, formats and caveats).
+Values are mean ± sample standard deviation over five runs unless
+marked "anchor" (one run).
 
 ### 5.1 Single-database baselines
 
@@ -603,9 +601,9 @@ All numbers below are aggregated from the curated dataset;
 | 32 | **8,764.80** | 158.15 | 3.65 ms | 9.03 ms | 16.16 ms |
 | 64 | 8,353.62 | 596.09 | 7.69 ms | 23.25 ms | 49.08 ms |
 
-Pool scaling at 32 threads: p10 6,884.41 ± 235.13 TPS; p20 anchor
-8,149.89 ± 295.93 TPS; p40 7,956.83 ± 134.58 TPS. Pool 20 is optimal
-in this range.
+Pool scaling at 32 threads: p10 6,884.41 ± 235.13 TPS (mean latency
+4.65 ms); p20 anchor 8,149.89 ± 295.93 TPS (3.93 ms); p40
+7,956.83 ± 134.58 TPS (4.02 ms). Pool 20 is optimal in this range.
 
 #### 5.1.2 MySQL (S1-MYSQL)
 
@@ -681,9 +679,26 @@ The ring run shows **13× more blocking rows** than the random run at
 identical throughput. Blockers with `BlockingPID = 0` are prepared
 transactions: workers wait behind the 2PC coordinator rather than
 behind user-row lock holders. Prepared transactions last ~16–21 ms on
-average, short-lived but continuously present.
+average, short-lived but continuously present. The captures are stored
+in `benchmarks/monitoring/d5-postgresql-ring/` and
+`benchmarks/monitoring/d5-postgresql-random/`.
 
-**2PC phase timings (Atomikos DEBUG, 5,500 transactions joined).**
+**2PC phase timings (Atomikos DEBUG).** A dedicated diagnostic run
+(`run-2pc-debug.cmd`: 5,000 transfers, 500 warm-up, 32 threads, pool
+20, DEBUG narrowed to the phase-relevant packages, native file
+redirection) was parsed per transaction by `parse-2pc-phases.ps1`
+into `benchmarks/phase-timings/2pc-phase-timings-postgresql.csv`
+(5,500 transactions joined: 5,000 measured plus 500 warm-up; 2
+prepares and 2 commits per transaction). Phase definitions:
+
+- **end → `commit()` invoked:** end of the last branch work to the
+  application's JTA `commit()` call;
+- **`commit()` → first prepare:** from the commit call to the first
+  `XAResource.prepare`;
+- **prepare span:** between the two resource prepares;
+- **coordinator window:** last prepare to first commit;
+- **commit span:** between the two resource commits;
+- **total 2PC:** commit call to last resource commit.
 
 | Phase | Median | Mean | P95 |
 |---|---:|---:|---:|
@@ -697,9 +712,9 @@ average, short-lived but continuously present.
 PostgreSQL's prepare and commit phases are sub-millisecond; the ~20 ms
 coordinator window between the two database phases accounts for
 essentially all of the 2PC path time. The same window is visible from
-the database side as the prepared-transaction age in D5. (Absolute
-values in the DEBUG run are inflated by logging; the structural
-conclusion is what matters.)
+the database side as the prepared-transaction age in D5. Absolute
+values are inflated by logging (the DEBUG run completes at an
+effective ~19.5 TPS); the structural conclusion is what matters.
 
 ### 5.4 Multi-engine results
 
@@ -744,19 +759,20 @@ waiting occurs on the MySQL accounts side (XA prepares among the
 blockers); the PostgreSQL transfers side shows no blocking rows. The
 InnoDB row-lock-waits delta sum in the status capture is 48,495 for
 MySQL ring versus 2,636 for random, and 40,620 versus 2,477 in the
-mixed block.
+mixed block. InnoDB transaction ages in the same captures average
+~0.1 s with a 1 s maximum on both patterns.
 
-**Phase timings across engines (medians, ms; 5,500 transactions per
-pairing).**
+**Phase timings across engines (median, P95 in parentheses, ms; 5,500
+transactions per pairing).**
 
 | Phase | PostgreSQL–PostgreSQL | MySQL–MySQL | MySQL–PostgreSQL |
 |---|---:|---:|---:|
-| end → `commit()` invoked | 0 | 0 | 0 |
-| `commit()` → first prepare | 0 | 19 | 13 |
-| prepare span | 0 | 20 | 0 |
-| coordinator window | 20 | 7 | 20 |
-| commit span | 0 | 20 | 15 |
-| **total 2PC** | **21** | **67** | **50** |
+| end → `commit()` invoked | 0 (0) | 0 (1) | 0 (1) |
+| `commit()` → first prepare | 0 (1) | 19 (29) | 13 (23) |
+| prepare span | 0 (1) | 20 (29) | 0 (2) |
+| coordinator window | 20 (43) | 7 (21) | 20 (39) |
+| commit span | 0 (1) | 20 (31) | 15 (25) |
+| **total 2PC** | **21 (46)** | **67 (87)** | **50 (73)** |
 
 The total per-transaction 2PC cost is monotonic across engine pairings
 and inverted with respect to the throughput plateau: 21 ms → 320 TPS
@@ -896,7 +912,6 @@ the curated dataset.
 | `benchmarks/` | curated dataset: environment captures, per-block results and logs, D5 monitoring captures, 2PC phase-timing CSVs |
 | `*.ps1`, `run-2pc-debug.cmd` | benchmark driver, monitoring, environment capture, reset and recovery scripts |
 | `REPORT.md` | this document |
-| `BENCHMARKS.md` | full benchmark report: all result tables, cross-engine synthesis, verdict, artifact index |
 | `COMMANDS.md` | operational reference: setup, benchmark protocol, diagnostics, recovery |
 | `benchmarks/README.md` | dataset layout, file formats, reading conventions and known caveats |
 | `README.md` | repository overview |

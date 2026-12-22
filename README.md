@@ -13,7 +13,6 @@ and heterogeneous MySQL (accounts) – PostgreSQL (transfers).
 | Document | Purpose |
 |---|---|
 | `REPORT.md` | Project report: problem statement, background, design, methodology, results, discussion, conclusion. |
-| `BENCHMARKS.md` | Benchmark report: full result tables, cross-engine comparison, verdict, data provenance. |
 | `COMMANDS.md` | Operational reference: one-time setup, per-session preparation, application/tests, benchmark protocol, diagnostics, recovery. |
 | `benchmarks/README.md` | Benchmark dataset layout, formats and known caveats. |
 
@@ -36,8 +35,8 @@ benchmarks/           curated dataset (environment, results, monitoring, phase-t
 
 The distributed ceiling is the price of the 2PC coordination window, not
 row-lock contention: the random access pattern removes most lock
-waiting without changing throughput. Full evidence and provenance are in
-`BENCHMARKS.md`.
+waiting without changing throughput. Full evidence and analysis are in
+`REPORT.md`.
 
 ## Quick Start
 

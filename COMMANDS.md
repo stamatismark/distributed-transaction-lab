@@ -498,7 +498,6 @@ distributed-transaction-lab/
 │   ├── monitoring/                                   D5 monitoring captures
 │   └── phase-timings/                                per-transaction 2PC timings
 ├── COMMANDS.md                                       this document
-├── BENCHMARKS.md                                     performance report and verdict
 ├── README.md                                         repository overview
 ├── REPORT.md                                         project report
 ├── run-benchmarks.ps1                                benchmark driver
@@ -526,7 +525,7 @@ distributed-transaction-lab/
 | `ERROR 1205 ... Lock wait timeout exceeded` during MySQL reset | In-doubt prepared transactions hold row locks (interrupted earlier run). Run `clean-mysql-xa.ps1` (Section 7.2). |
 | PostgreSQL `DELETE` or `TRUNCATE` during reset hangs | In-doubt PostgreSQL prepared transactions. List and roll back `pg_prepared_xacts` (Section 7.2). |
 | Benchmark abort with `Connection pool exhausted` | Connections held longer than the borrow timeout; MySQL/mixed profiles use 300 s (`distributed.datasource.borrow-timeout`). Check for a stuck XA transaction first. |
-| `XAER_INVAL` on XA resume | Known MySQL Connector/J limitation; fixed by the per-transaction connection handling configured for `jdbc:mysql://` accounts (see `BENCHMARKS.md`, Section 9). |
+| `XAER_INVAL` on XA resume | Known MySQL Connector/J limitation; fixed by the per-transaction connection handling configured for `jdbc:mysql://` accounts (see `REPORT.md`, Section 6.2). |
 | `The syntax of the command is incorrect` when starting `run-2pc-debug.cmd` | Use two separate profile arguments, without quotes or commas: `.\run-2pc-debug.cmd distributed mysql-distributed-test mysql`. |
 | Debug run `EXITCODE=1` immediately | Usually `DB_PASSWORD` missing (placeholder error) or wrong profile name. Open the raw log in `benchmarks/debug-logs/`. |
 | `Access denied for user 'root'@'localhost'` when running monitoring | A stale `MYSQL_PWD` (or `PGPASSWORD`) holding the application password is still set. `Remove-Item Env:\MYSQL_PWD` / `Env:\PGPASSWORD` and retry; monitoring scripts prompt for the superuser password themselves. |

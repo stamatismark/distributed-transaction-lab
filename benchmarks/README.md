@@ -1,7 +1,7 @@
 # Benchmark Dataset
 
 This directory contains the curated experimental dataset of the study.
-Every file referenced by `BENCHMARKS.md` is stored here, organized by
+Every file referenced by `REPORT.md` is stored here, organized by
 artifact type and experiment block.
 
 ## Directory Layout
