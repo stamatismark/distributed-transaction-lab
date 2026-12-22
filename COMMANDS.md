@@ -105,7 +105,7 @@ profiles; the auxiliary scripts read `DB_PASSWORD`, `PGPASSWORD` or
 Environment variables live only in the current terminal session.
 
 ```powershell
-Set-Location "C:\Users\stama\Documents\thesis-production\distributed-transaction-lab"
+Set-Location "<repository-root>"
 $env:DB_PASSWORD = Read-Host "Enter PostgreSQL password (transaction_app)"
 ```
 
@@ -500,7 +500,7 @@ distributed-transaction-lab/
 ├── COMMANDS.md                                       this document
 ├── BENCHMARKS.md                                     performance report and verdict
 ├── README.md                                         repository overview
-├── THESIS.md                                         thesis master document
+├── REPORT.md                                         project report
 ├── run-benchmarks.ps1                                benchmark driver
 ├── run-2pc-debug.cmd                                 Atomikos DEBUG phase-timing run
 ├── reset-test-data.ps1                               test-data reset

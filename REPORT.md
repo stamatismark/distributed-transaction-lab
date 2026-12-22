@@ -69,7 +69,6 @@ evaluation.
 - **Appendix A** — Repository and document map.
 - **Appendix B** — Artifact map.
 - **Appendix C** — Operational summary.
-- **References**.
 
 ---
 
@@ -90,11 +89,11 @@ Distributed transactions preserve atomicity and durability, but they
 add round trips, state changes and journal writes. Measuring that
 overhead, and identifying whether it is dominated by database
 contention or by the coordination protocol itself, is the purpose of
-this thesis.
+this project.
 
 ### 1.2 Problem statement and hypotheses
 
-The system at the center of this thesis exhibits a large and
+The system at the center of this project exhibits a large and
 initially unexplained performance gap: the identical money-transfer
 workload completes at roughly 8,800 transfers per second as a single
 local PostgreSQL transaction, but only at roughly 320 transfers per
@@ -128,7 +127,7 @@ returns the verdicts.
 
 ### 1.3 Research question and objectives
 
-The thesis is organised around one central question:
+The project is organised around one central question:
 
 > How much of the distributed transaction throughput ceiling is caused
 > by row-lock contention on `bank_accounts`, and how much by XA/2PC
@@ -930,7 +929,7 @@ configuration, documented here for reproducibility:
 
 ## 7. Conclusion
 
-This thesis evaluated consistent access to multiple databases using
+This project evaluated consistent access to multiple databases using
 two-phase-commit distributed transactions in a real application over
 PostgreSQL and MySQL. The controlled experiment matrix rejects the
 hypothesis that row-lock contention explains the distributed
@@ -963,7 +962,7 @@ the curated dataset.
 | `db/` | schema-only dumps of the PostgreSQL and MySQL test databases |
 | `benchmarks/` | curated dataset: environment captures, per-block results and logs, D5 monitoring captures, 2PC phase-timing CSVs |
 | `*.ps1`, `run-2pc-debug.cmd` | benchmark driver, monitoring, environment capture, reset and recovery scripts |
-| `THESIS.md` | this document |
+| `REPORT.md` | this document |
 | `BENCHMARKS.md` | full benchmark report: all result tables, cross-engine synthesis, verdict, artifact index |
 | `COMMANDS.md` | operational reference: setup, benchmark protocol, diagnostics, recovery |
 | `benchmarks/README.md` | dataset layout, file formats, reading conventions and known caveats |
@@ -991,20 +990,3 @@ the curated dataset.
 - Raw Atomikos DEBUG logs live in `benchmarks/debug-logs/` (gitignored)
   and are regenerated with `run-2pc-debug.cmd`; the `phase-timings/`
   CSVs in this repository are the durable analysis outputs.
-
-## References
-
-- P. A. Bernstein, V. Hadzilacos, N. Goodman. *Concurrency Control and
-  Recovery in Database Systems*. Addison-Wesley, 1987.
-- J. Gray, A. Reuter. *Transaction Processing: Concepts and Techniques*.
-  Morgan Kaufmann, 1993.
-- X/Open Company. *Distributed Transaction Processing: The XA
-  Specification*. X/Open CAE Specification, 1991.
-- J. D. C. Little. A Proof for the Queuing Formula: L = lambda W.
-  *Operations Research*, 9(3):383–387, 1961.
-- PostgreSQL Global Development Group. *PostgreSQL 17 Documentation*
-  (prepared transactions / two-phase commit).
-- Oracle Corporation. *MySQL 8.4 Reference Manual* (XA transactions and
-  InnoDB durability settings).
-- Atomikos. *Transactions 6.0.1 documentation and default transaction
-  properties*.
