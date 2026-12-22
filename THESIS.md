@@ -2,50 +2,74 @@
 
 ### Design and performance evaluation of two-phase-commit distributed transactions across PostgreSQL and MySQL
 
-*Thesis master document — 22 December 2026*
-
 ---
 
 ## Abstract
 
-The need to update data held in more than one database while preserving
-the atomicity of the operation is a recurring problem in multi-database
-applications. Two-phase commit (2PC) coordinated through the XA
-interface is the standard technology for this purpose, but it adds
-coordination work to every transaction. This work designs, implements
-and evaluates a two-database money-transfer system built on Spring
-Boot, Hibernate and Atomikos XA over PostgreSQL and MySQL, using a
-single-database implementation of the same business workload as the
-baseline.
+The need to update data held in more than one database while
+preserving the atomicity of the operation is a recurring problem in
+multi-database applications. Two-phase commit (2PC), coordinated
+through the XA interface, is the standard technology for this
+purpose, but it adds coordination work to every transaction. This
+work designs, implements and evaluates a two-database money-transfer
+system built on Spring Boot, Hibernate and Atomikos XA over PostgreSQL
+and MySQL, using a single-database implementation of the same business
+workload as the baseline.
 
-A clean-slate measurement campaign was carried out on one machine under
-a controlled protocol: two access patterns (a deterministic ring and a
-uniform random pattern), four database engines/pairings (PostgreSQL,
-MySQL, MySQL–PostgreSQL, with PostgreSQL single-database baselines),
-thread scaling up to 64 threads, pool size variations, account
-cardinality variations and instrumented diagnostic runs with database
-monitoring, Atomikos transaction logging and per-transaction phase
-timestamps.
+A controlled measurement campaign was carried out on one machine under
+a fixed protocol: two access patterns (a deterministic ring and a
+uniform random pattern), four engine pairings (PostgreSQL, MySQL,
+MySQL–PostgreSQL, with PostgreSQL single-database baselines), thread
+scaling up to 64 threads, pool size variations, account cardinality
+variations and instrumented diagnostic runs with database monitoring,
+Atomikos transaction logging and per-transaction phase timestamps.
 
 The central question is how much of the distributed transaction
 ceiling is caused by row-lock contention on the `bank_accounts` table
-and how much by XA/2PC coordination overhead. The answer is clear: the
-distributed ceiling is **not** caused by row-lock contention. Under
-32 threads and 1,000 accounts, distributed PostgreSQL plateaus at
-~320 TPS while the single-database baseline reaches ~8,765 TPS (a 27×
-consistency tax). Replacing the ring access pattern with random
-account pairs leaves the plateau unchanged (308 vs 304 TPS) although
-it reduces lock waiting by an order of magnitude; increasing account
-cardinality tenfold and changing pool size also leave the plateau
-unchanged. Per-transaction phase timings show sub-millisecond
-PostgreSQL prepare and commit phases and a ~20 ms coordinator window
-between them, matching the prepared-transaction age observed at real
-load (~16–21 ms). The same mechanism generalises across engines: total
-2PC phase time is 21 ms on PostgreSQL–PostgreSQL (320 TPS plateau),
-50 ms on heterogeneous MySQL–PostgreSQL (201 TPS) and 67 ms on
-MySQL–MySQL (149 TPS). The work identifies the 2PC coordination
-window as the binding constraint and provides a complete,
-reproducible evidence chain for the evaluation.
+and how much by XA/2PC coordination overhead. The answer is
+unambiguous: the distributed ceiling is **not** caused by row-lock
+contention. Under 32 threads and 1,000 accounts, distributed
+PostgreSQL plateaus at ~320 TPS while the single-database baseline
+reaches ~8,765 TPS (a 27× consistency tax). Replacing the ring access
+pattern with random account pairs leaves the plateau unchanged
+(308 vs 304 TPS) although it reduces lock waiting by an order of
+magnitude; increasing account cardinality tenfold and changing pool
+size also leave the plateau unchanged. Per-transaction phase timings
+show sub-millisecond PostgreSQL prepare and commit phases and a ~20 ms
+coordinator window between them, matching the prepared-transaction age
+observed at real load (~16–21 ms). The same mechanism generalises
+across engines: total 2PC phase time is 21 ms on
+PostgreSQL–PostgreSQL (320 TPS plateau), 50 ms on heterogeneous
+MySQL–PostgreSQL (201 TPS) and 67 ms on MySQL–MySQL (149 TPS). The
+work identifies the 2PC coordination window as the binding constraint
+and provides a complete, reproducible evidence chain for the
+evaluation.
+
+---
+
+## Contents
+
+1. **Introduction** — context and motivation, problem statement,
+   hypotheses, research question and objectives, contributions,
+   organization.
+2. **Background** — transactions and ACID, two-phase commit, the XA
+   interface, Atomikos, engine XA facilities, queueing perspective,
+   position of this work.
+3. **System Design and Implementation** — architecture, data model,
+   transaction modes, multi-engine support, benchmark harness,
+   instrumentation.
+4. **Methodology** — environment, hypotheses and experiment design,
+   protocol, statistics, controls, threats to validity,
+   reproducibility.
+5. **Results** — single-database baselines, distributed PostgreSQL,
+   diagnostics, multi-engine comparison, summary.
+6. **Discussion** — hypothesis verdicts, interpretation, engineering
+   findings, practical implications, limitations and future work.
+7. **Conclusion**.
+- **Appendix A** — Repository and document map.
+- **Appendix B** — Artifact map.
+- **Appendix C** — Operational summary.
+- **References**.
 
 ---
 
@@ -57,10 +81,10 @@ Consistency across multiple databases arises whenever an application's
 data are partitioned over more than one database: a money transfer
 debits an account stored in one database and inserts a record in
 another, and both actions must either happen together or not at all.
-A local database transaction cannot span two databases. Therefore the
-application must rely on a distributed transaction protocol,
-typically Two-Phase Commit (2PC), implemented over the XA interface
-and coordinated by a transaction manager.
+A local database transaction cannot span two databases. The
+application must therefore rely on a distributed transaction
+protocol, typically Two-Phase Commit (2PC), implemented over the XA
+interface and coordinated by a transaction manager.
 
 Distributed transactions preserve atomicity and durability, but they
 add round trips, state changes and journal writes. Measuring that
@@ -68,22 +92,39 @@ overhead, and identifying whether it is dominated by database
 contention or by the coordination protocol itself, is the purpose of
 this thesis.
 
-### 1.2 Problem statement
+### 1.2 Problem statement and hypotheses
 
-Earlier experiments with the Distributed Transaction Lab showed a
-distributed throughput ceiling of about 300 TPS on PostgreSQL while
-the single-database version was more than twenty times faster. The
-cause was not obvious. Two broad hypotheses competed:
+The system at the center of this thesis exhibits a large and
+initially unexplained performance gap: the identical money-transfer
+workload completes at roughly 8,800 transfers per second as a single
+local PostgreSQL transaction, but only at roughly 320 transfers per
+second when the accounts and the transfer records are split over two
+PostgreSQL databases coordinated by Atomikos 2PC. A throughput tax of
+more than twentyfold for the same business work on the same hardware
+demands an explanation. Two hypotheses compete:
 
-1. **Row-lock contention.** The benchmark accesses accounts in a
-   deterministic ring: consecutive transfers always share one adjacent
-   account. Under 2PC, row-level locks are held from the first
-   statement until the commit phase completes, potentially creating a
-   lock convoy that serialises the workers.
-2. **XA/2PC coordination overhead.** The distributed transaction
-   manager performs a two-phase protocol for every transaction; even
-   without lock contention, coordination work could cap the
-   transaction rate.
+1. **H1 — Row-lock contention dominates.** The benchmark accesses
+   accounts in a deterministic ring: consecutive transfers always share
+   one adjacent account. Under 2PC, row-level locks are held from the
+   first statement until the commit phase completes, potentially
+   creating a lock convoy that serialises the workers. *If H1 holds*,
+   removing the adjacency, diluting the collision probability or
+   freeing concurrency must raise throughput, and lock waiting must
+   co-vary with throughput.
+
+2. **H2 — XA/2PC coordination overhead dominates.** The distributed
+   transaction manager performs a two-phase protocol for every
+   transaction; even without lock contention, coordination work could
+   cap the transaction rate. *If H2 holds*, throughput must be
+   invariant to workload shape and resource sizing, latency must grow
+   linearly with worker count at the fixed rate (Little's law), and
+   the per-transaction 2PC path must be the dominant, rate-setting
+   cost whose magnitude tracks the ceiling.
+
+Both hypotheses are falsifiable, and they generate different
+predictions for the same experiment: Section 4.2 maps every
+prediction to the experiment block that tests it, and Section 6.1
+returns the verdicts.
 
 ### 1.3 Research question and objectives
 
@@ -99,7 +140,7 @@ The objectives are:
    system for homogeneous PostgreSQL, homogeneous MySQL and
    heterogeneous MySQL–PostgreSQL configurations;
 2. to design a controlled benchmark protocol that can discriminate
-   between contention and coordination explanations;
+   between the contention and coordination explanations;
 3. to measure single-database and distributed behaviour across engine
    pairings with uniform hardware and settings;
 4. to collect direct diagnostic evidence (monitoring, prepared
@@ -124,18 +165,18 @@ The objectives are:
   320 → 201 → 149 TPS across PostgreSQL–PostgreSQL,
   MySQL–PostgreSQL and MySQL–MySQL, consistent with per-transaction
   2PC phase costs of 21 → 50 → 67 ms.
-- A documented record of MySQL integration issues and fixes
+- A documented record of MySQL integration findings and fixes
   (XA suspend/resume limitation of MySQL Connector/J, timeouts,
   in-doubt transaction cleanup).
 
-### 1.5 Organisation
+### 1.5 Organization
 
 Section 2 introduces the background on transactions, 2PC, XA and the
 two database engines. Section 3 describes the system design and
 implementation. Section 4 defines the experimental methodology and
 controls. Section 5 reports the results; Section 6 discusses them and
-answers the research question; Section 7 concludes. Appendices list
-the repository, data provenance and operational details.
+answers the research question; Section 7 concludes. Appendices map the
+repository and its artifacts and summarise the operational protocol.
 
 ---
 
@@ -167,9 +208,9 @@ on its outcome. Two-phase commit proceeds in two phases:
 
 After phase 1, a prepared transaction survives a crash: it holds locks
 and can only be completed by the coordinator or by a recovery
-procedure. The protocol guarantees atomicity but adds: a prepare
-round trip for every participant, durable writes for the prepare and
-commit state, and a coordinator decision window between the phases.
+procedure. The protocol guarantees atomicity but adds: a prepare round
+trip for every participant, durable writes for the prepare and commit
+state, and a coordinator decision window between the phases.
 
 ### 2.3 The XA interface
 
@@ -194,19 +235,21 @@ XA data sources.
 The configuration used in the experiments (detailed in Section 4) is
 deliberately close to defaults:
 
-- `com.atomikos.icatch.max_actives=100` (test `transactions.properties`);
-- JTA transaction timeout 10 s (Atomikos default) for the PostgreSQL
-  experiments, 300 s from 2026-12-18 for MySQL/mixed and diagnostics;
-- `serial_jta_transactions=true` (Atomikos default) was left
-  unchanged;
+- `com.atomikos.icatch.max_actives=100` (test
+  `transactions.properties`);
+- JTA transaction timeout: 10 s (the Atomikos default) in the
+  PostgreSQL experiments; 300 s in the MySQL and mixed experiments and
+  in diagnostic runs, where MySQL XA transactions under the ring
+  workload can exceed the shorter limit;
+- `serial_jta_transactions=true` (Atomikos default) left unchanged;
 - test transaction-manager id `transaction-lab-distributed-tests`.
 
 ### 2.5 PostgreSQL and MySQL XA facilities
 
 PostgreSQL implements XA through prepared transactions: a transaction
 that has been prepared appears in `pg_prepared_xacts` and holds its
-locks until `COMMIT PREPARED` or `ROLLBACK PREPARED`. The server setting
-`max_prepared_transactions` (set to 100 here) must be positive.
+locks until `COMMIT PREPARED` or `ROLLBACK PREPARED`. The server
+setting `max_prepared_transactions` (set to 100 here) must be positive.
 
 MySQL (InnoDB) implements XA with `XA START`, `XA END`, `XA PREPARE`,
 `XA COMMIT` and `XA ROLLBACK`; a prepared transaction is visible in
@@ -219,12 +262,15 @@ configured for full durability, as documented in Section 4.
 ### 2.6 Queueing perspective
 
 Little's law (`L = lambda W`) relates the average number of in-system
-workers `L`, the completion rate `lambda` and the average time spent `W`.
-Under concurrency `L` fixed to the number of worker threads, a
-measured throughput `lambda` predicts an average latency `W = L / lambda`. If a
-single fixed-rate point limits completions, doubling `L` doubles `W`
-while `lambda` stays constant. This prediction is used as a consistency
-check of the measurements and to reason about the plateau.
+workers `L`, the completion rate `lambda` and the average time spent
+`W`. With concurrency `L` fixed to the number of worker threads, a
+measured throughput `lambda` predicts an average latency
+`W = L / lambda`. If a single fixed-rate point limits completions,
+doubling `L` doubles `W` while `lambda` stays constant. This
+prediction is used as a consistency check of the measurements and to
+reason about the plateau; applied inside a single processing stage, it
+also yields the average number of transactions simultaneously inside
+that stage (`L_stage = lambda W_stage`).
 
 ### 2.7 Position of this work
 
@@ -247,16 +293,15 @@ domain entities, repositories, services and REST controllers. The same
 business logic runs in two transaction modes selected by Spring
 profiles and the Maven `distributed` profile:
 
-- **Single-database mode** (`test` profile in tests, default profile in
-  the application): all data in one PostgreSQL database with local JDBC
-  transactions (HikariCP pool).
+- **Single-database mode** (`test` profile in tests, default profile
+  in the application): all data in one PostgreSQL or MySQL database
+  with local JDBC transactions (HikariCP pool).
 - **Distributed mode** (`distributed` profile plus a datasource
   profile): accounts in one database (JPA/Hibernate) and transfer
   records in a second database (JdbcTemplate), both XA resources
   coordinated by Atomikos.
 
-During the 2026-12-18 extension the distributed datasource
-configuration became engine-agnostic:
+The distributed datasource configuration is engine-agnostic:
 
 | Profile | Accounts database | Transfers database |
 |---|---|---|
@@ -297,8 +342,9 @@ failure-injection point for rollback tests.
 same interface. Its steps are:
 
 1. validate distinct accounts and choose the ascending lock order;
-2. read and lock both accounts through `accountRepository.findByIdForUpdate`
-   (Hibernate, XA resource `accountsXA`);
+2. read and lock both accounts through
+   `accountRepository.findByIdForUpdate` (Hibernate, XA resource
+   `accountsXA`);
 3. validate the balance, apply withdrawal and deposit to the managed
    entities and call `EntityManager.flush()` to push the updates to
    the accounts database;
@@ -325,8 +371,8 @@ transaction manager is a Spring `JtaTransactionManager` and prints
 
 Each wraps an XA data source returned by the factory
 `createXaDataSource(url, username, password)`: `MysqlXADataSource` when
-the JDBC URL starts with `jdbc:mysql://`, otherwise `PGXADataSource`.
-Pool settings: `minPoolSize = min(5, poolSize)`,
+the JDBC URL starts with `jdbc:mysql://`, otherwise
+`PGXADataSource`. Pool settings: `minPoolSize = min(5, poolSize)`,
 `maxPoolSize = poolSize`, `borrowConnectionTimeout` from
 `distributed.datasource.borrow-timeout` (default 30 s; 300 s in the
 MySQL and mixed profiles).
@@ -334,66 +380,69 @@ MySQL and mixed profiles).
 #### 3.4.2 Accounts persistence and JPA configuration
 
 `DistributedJpaConfig` builds the `entityManagerFactory` manually with
-the accounts data source as JTA data source, a `HibernateJpaVendorAdapter`
-whose database platform comes from
+the accounts data source as JTA data source, a
+`HibernateJpaVendorAdapter` whose database platform comes from
 `distributed.datasource.accounts.dialect` (default
-`org.hibernate.dialect.PostgreSQLDialect`), and the entities
-`User` and `BankAccount` in a persistence unit named `accounts`.
-Hibernate properties customisers are applied, and when the accounts
-URL is MySQL the property
+`org.hibernate.dialect.PostgreSQLDialect`), and the entities `User`
+and `BankAccount` in a persistence unit named `accounts`. Hibernate
+property customisers are applied, and when the accounts URL is MySQL
+the property
 `hibernate.connection.handling_mode = DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION`
 is set (see Section 6.3 for the reason).
 
 #### 3.4.3 Failure injection and correctness semantics
 
-`DistributedFailureInjector` defines two hooks: `afterAccountsUpdated()`
-and `afterTransferInserted()`. The production implementation is a
-no-op. The test implementation `TestDistributedFailureInjector`
-(profile `distributed-test`) can throw at either point, allowing
-`DistributedTransferIntegrationTest` to assert:
+`DistributedFailureInjector` defines two hooks:
+`afterAccountsUpdated()` and `afterTransferInserted()`. The production
+implementation is a no-op. The test implementation
+`TestDistributedFailureInjector` (profile `distributed-test`) can
+throw at either point, allowing `DistributedTransferIntegrationTest`
+to assert:
 
-- normal transfer commits changes in both databases (balances
+- a normal transfer commits changes in both databases (balances
   1000→900, 500→600 and one transfer row);
-- failure after the accounts update leaves both balances unchanged and
-  inserts no transfer (rollback of the accounts work);
-- failure after the transfer insert rolls back both the accounts
+- a failure after the accounts update leaves both balances unchanged
+  and inserts no transfer (rollback of the accounts work);
+- a failure after the transfer insert rolls back both the accounts
   update and the inserted transfer.
 
-Single-database rollback is checked by `TransferRollbackIntegrationTest`
-(failure after debit) and double-spend prevention by
-`TransferConcurrencyIntegrationTest` (two concurrent transfers of 700
-from a 1000 balance: exactly one succeeds).
+Single-database rollback is checked by
+`TransferRollbackIntegrationTest` (failure after debit) and
+double-spend prevention by `TransferConcurrencyIntegrationTest` (two
+concurrent transfers of 700 from a 1000 balance: exactly one succeeds).
 
 ### 3.5 Multi-engine support
 
-Supporting MySQL and heterogeneous pairs required three changes:
+Supporting MySQL and heterogeneous pairs rests on three changes:
 
-1. **Engine-agnostic XA data source factory.** JDBC URL scheme selects
-   `PGXADataSource` or `MysqlXADataSource` (Section 3.4.1).
-2. **Dialect selected by property.** `distributed.datasource.accounts.dialect`
-   (`PostgreSQLDialect` default; `MySQLDialect` in MySQL/mixed test
-   profiles). The transfers side is plain SQL (JdbcTemplate) and works
-   on both engines unchanged.
+1. **Engine-agnostic XA data source factory.** The JDBC URL scheme
+   selects `PGXADataSource` or `MysqlXADataSource` (Section 3.4.1).
+2. **Dialect selected by property.**
+   `distributed.datasource.accounts.dialect`
+   (`PostgreSQLDialect` default; `MySQLDialect` in the MySQL/mixed
+   test profiles). The transfers side is plain SQL (JdbcTemplate) and
+   works on both engines unchanged.
 3. **Profiles and MySQL integration fixes**:
    - `application-mysql-test.properties` for single MySQL;
-   - `application-mysql-distributed-test.properties` for MySQL–MySQL;
-   - `application-mixed-distributed-test.properties` for MySQL accounts
-     plus PostgreSQL transfers;
+   - `application-mysql-distributed-test.properties` for
+     MySQL–MySQL;
+   - `application-mixed-distributed-test.properties` for MySQL
+     accounts plus PostgreSQL transfers;
    - the per-transaction connection handling and 300 s borrow timeout
      in the MySQL/mixed profiles;
    - `setup-mysql.ps1` for one-time provisioning;
    - engine-aware test-data reset (`reset-test-data.ps1` with
-     `-AccountsEngine` / `-TransfersEngine` options; `VACUUM ANALYZE` on
-     PostgreSQL, `ANALYZE TABLE` on MySQL).
+     `-AccountsEngine` / `-TransfersEngine` options; `VACUUM ANALYZE`
+     on PostgreSQL, `ANALYZE TABLE` on MySQL).
 
-`run-benchmarks.ps1` exposes the new configurations as modes
-`single-mysql`, `distributed-mysql` and `distributed-mixed`, selects
-the Spring profiles automatically, and invokes the reset script with
-the matching engines.
+`run-benchmarks.ps1` exposes the configurations as modes `single`,
+`single-mysql`, `distributed`, `distributed-mysql` and
+`distributed-mixed`, selects the Spring profiles automatically, and
+invokes the reset script with the matching engines.
 
 ### 3.6 Benchmark harness
 
-`TransferPerformanceBenchmark` (JUnit test run through Maven Surefire
+`TransferPerformanceBenchmark` (a JUnit test run through Maven Surefire
 by `run-benchmarks.ps1`) measures the transactional service directly
 without HTTP:
 
@@ -427,24 +476,25 @@ maximum size equals the requested pool size.
 All tools are in the repository root (details in `COMMANDS.md`):
 
 - `monitor-postgres.ps1` — 1 s sampling of `pg_stat_activity` into
-  activity, blocking-pairs (via `pg_blocking_pids`, with `LEFT JOIN`
+  activity, blocking-pairs (via `pg_blocking_pids`, with a `LEFT JOIN`
   preserving blocker pid 0 for prepared transactions) and prepared
   transaction CSVs;
 - `monitor-mysql.ps1` — 1 s sampling of MySQL activity
-  (`information_schema.processlist`), lock waits (`sys.innodb_lock_waits`),
-  `XA RECOVER` and `innodb_trx` rows, and global-status deltas;
+  (`information_schema.processlist`), lock waits
+  (`sys.innodb_lock_waits`), `XA RECOVER` and `innodb_trx` rows, and
+  global-status deltas;
 - `collect-pgstats.ps1` — `pg_stat_database` and `pg_stat_wal`
   cumulative counters and deltas plus PostgreSQL process CPU;
-- `run-2pc-debug.cmd` and `parse-2pc-phases.ps1` — Atomikos DEBUG run
-  with native file redirection, then per-transaction reconstruction of
-  2PC phases from the log (5,500 transactions joined per engine
+- `run-2pc-debug.cmd` and `parse-2pc-phases.ps1` — an Atomikos DEBUG
+  run with native file redirection, then per-transaction reconstruction
+  of 2PC phases from the log (5,500 transactions joined per engine
   pairing);
 - `capture-environment.ps1`, `capture-mysql-environment.ps1` — server
   version, settings and schema dumps.
 
 ---
 
-## 4. Experimental Methodology
+## 4. Methodology
 
 ### 4.1 Environment
 
@@ -454,23 +504,16 @@ Windows 11 Home (10.0.26200). Software: Java 21.0.12.1 (Temurin),
 Maven 3.10.0, Spring Boot 4.0.8, Hibernate 7.2.24, Atomikos 6.0.1,
 PostgreSQL 17.6, MySQL 8.4.13.
 
-Durability settings are listed in Section 2.5 and in
-`BENCHMARKS.md`; they are recorded in the committed environment files
-`benchmarks/environment/environment-postgresql-20261205.md` and
-`benchmarks/environment/environment-mysql-20261218.md`.
+Durability settings are listed in Section 2.5 and in `BENCHMARKS.md`;
+they are recorded in the environment captures
+`benchmarks/environment/environment-postgresql.md` and
+`benchmarks/environment/environment-mysql.md`.
 
-### 4.2 Experimental protocol
+### 4.2 Hypotheses, predictions and experiment design
 
-Unless stated otherwise every measured run uses:
-
-- 50,000 measured transfers, 2,000 warm-up transfers;
-- 1,000 accounts and transfer amount 10.00;
-- 5 repetitions per configuration (anchors: 1);
-- distributed runs: reset test data before every run
-  (`-ResetBetweenRuns`); single runs rely on `create-drop`;
-- measured runs without monitoring; monitoring only in the D5 blocks.
-
-The complete matrix of blocks:
+The evaluation is organised as twelve experiment blocks. Each block
+varies exactly one factor; together the blocks cover every prediction
+that distinguishes H1 from H2:
 
 | Block | Mode | Configuration | Purpose |
 |---|---|---|---|
@@ -488,26 +531,50 @@ The complete matrix of blocks:
 | D5-MIXED | distributed | mixed, t32, ring and random with monitoring on both sides | heterogeneous diagnostics |
 
 Auxiliary experiments: 2PC phase-timing runs with Atomikos DEBUG for
-each of the three pairings (5,000 transfers each).
+each of the three pairings (5,000 measured transfers each).
 
-### 4.3 Statistical treatment
+The predictions and their tests:
 
-Per configuration: mean and sample standard deviation (n−1) of the five
-per-run throughput values; mean of the per-run average latency and
-percentiles. Anchors are single runs. The result CSVs contain all
+| Hypothesis | Prediction | Test | Outcome (Section 5) |
+|---|---|---|---|
+| H1 | Removing ring adjacency (random pairs) raises throughput | D3 | Plateau unchanged: random 308.12 vs ring anchor 304.32 TPS — **rejected** |
+| H1 | Diluting collisions (accounts ×10) raises throughput | D2 | Plateau unchanged: 320–321 TPS — **rejected** |
+| H1 | Freeing concurrency (pool 10–40) raises throughput | D4 | Plateau unchanged: 319–324 TPS — **rejected** |
+| H1 | Lock waiting co-varies with throughput | D5, D5-MYSQL, D5-MIXED | Lock waiting changes 13–17× between patterns; throughput does not change — **rejected** |
+| H2 | Throughput invariant to workload shape and sizing | D3, D2, D4 | Invariant — **supported** |
+| H2 | Latency grows linearly with threads at the fixed rate (Little's law) | D1, D1-MYSQL, D1-MIXED | Exact fits at every plateau point — **supported** |
+| H2 | The 2PC path is the rate-setting cost; cross-engine 2PC cost ordering mirrors plateau ordering | Phase timings, all blocks | 21 → 50 → 67 ms vs 320 → 201 → 149 TPS — **supported** |
+| H2 | The coordinator window is visible from the database side | D5 | Prepared transactions continuously present, ~16–21 ms each — **supported** |
+
+### 4.3 Experimental protocol
+
+Unless stated otherwise every measured run uses:
+
+- 50,000 measured transfers, 2,000 warm-up transfers;
+- 1,000 accounts and transfer amount 10.00;
+- 5 repetitions per configuration (anchors: 1);
+- distributed runs: test data reset before every run
+  (`-ResetBetweenRuns`); single runs rely on `create-drop`;
+- measured runs without monitoring; monitoring only in the D5 blocks.
+
+### 4.4 Statistical treatment
+
+Per configuration: mean and sample standard deviation (n−1) of the
+five per-run throughput values; mean of the per-run average latency
+and percentiles. Anchors are single runs. The result CSVs contain all
 per-run values; `BENCHMARKS.md` and the analysis tables contain the
 aggregates.
 
-### 4.4 Experimental controls
+### 4.5 Experimental controls
 
 - **One variable at a time.** Each block changes a single factor
   (threads, pool, accounts, access pattern) with the remaining
   parameters at the protocol values.
 - **Same-session anchors.** S2 re-measures p20 in the same session as
-  p10/p40; D3 has a same-hour ring anchor; D4 a same-session p20
-  anchor. Observed drift: −7.0% (S2 anchor vs S1 t32 five days
-  earlier), −4.9% (D3 anchor vs D1 t32 same day), and the D4 anchor
-  (324.28 TPS) stays within the D1 plateau range.
+  p10/p40; D3 has a same-session ring anchor; D4 a same-session p20
+  anchor. Observed cross-session drift: −7.0% (S2 anchor vs S1 t32),
+  −4.9% (D3 anchor vs D1 t32); the D4 anchor (324.28 TPS) stays
+  within the D1 plateau range.
 - **Unmonitored measurement.** Monitoring is enabled only in D5; the
   D5 PostgreSQL TPS (318.8–320.6) matches the unmonitored plateau.
 - **Reset before each distributed run** removes accumulated test data.
@@ -517,7 +584,7 @@ aggregates.
   D1–D4 show standard deviations of the same order as session
   variation, which is reported alongside means.
 
-### 4.5 Threats to validity
+### 4.6 Threats to validity
 
 - **Single machine.** Results are absolute only for this laptop; the
   reported comparison is valid because all configurations share the
@@ -536,25 +603,24 @@ aggregates.
 - **One heterogeneous direction.** Only MySQL accounts + PostgreSQL
   transfers was measured; the reverse pairing is not covered.
 
-### 4.6 Reproducibility and provenance
+### 4.7 Reproducibility
 
-The repository contains the complete source, the test matrix, the
-scripts and the dataset. Every block was committed in its own git
-commit; `BENCHMARKS.md` Section 10 gives the block-to-commit mapping.
-Environment files, schema dumps and the directory structure of
-`benchmarks/` are documented in `benchmarks/README.md`. The earlier
-(2026-11) dataset is preserved in git history at tag
-`baseline-2026-12-04`; the full development history at
-`archive/full-history-2026-12-21`.
+The repository contains the complete source, the experiment matrix,
+the driver and analysis scripts, and the curated dataset. Environment
+captures (`benchmarks/environment/`), schema dumps (`db/`) and the
+dataset layout with file formats and known caveats
+(`benchmarks/README.md`) document everything required to re-run or
+audit the evaluation. The full result tables with per-run statistics
+are in `BENCHMARKS.md`; the operational commands are in `COMMANDS.md`.
 
 ---
 
 ## 5. Results
 
-All results below are from the clean-slate dataset of 2026-12-05 to
-2026-12-21 (`BENCHMARKS.md` contains the full tables and caveats).
-Mean ± sample standard deviation over five runs unless marked
-"anchor" (one run).
+All numbers below are aggregated from the curated dataset;
+`BENCHMARKS.md` contains the full tables and caveats. Values are mean
+± sample standard deviation over five runs unless marked "anchor"
+(one run).
 
 ### 5.1 Single-database baselines
 
@@ -569,8 +635,8 @@ Mean ± sample standard deviation over five runs unless marked
 | 64 | 8,353.62 | 596.09 | 7.69 ms | 23.25 ms | 49.08 ms |
 
 Pool scaling at 32 threads: p10 6,884.41 ± 235.13 TPS; p20 anchor
-8,149.89 ± 295.93 TPS; p40 7,956.83 ± 134.58 TPS. Pool 20 is optimal in
-this range; the p20 anchor versus S1 t32 measures −7.0% drift.
+8,149.89 ± 295.93 TPS; p40 7,956.83 ± 134.58 TPS. Pool 20 is optimal
+in this range; the p20 anchor versus S1 t32 measures −7.0% drift.
 
 #### 5.1.2 MySQL (S1-MYSQL)
 
@@ -617,7 +683,7 @@ Ten times more accounts leave the plateau unchanged.
 
 | Pattern | Mean TPS | Std | Mean latency |
 |---|---:|---:|---:|
-| ring (anchor, same hour) | 304.32 | — | 105.11 ms |
+| ring (anchor, same session) | 304.32 | — | 105.11 ms |
 | **random** | **308.12** | 2.48 | 103.82 ms |
 
 Randomising the access pattern does not break the plateau (+1.2%
@@ -636,7 +702,7 @@ Pool size does not move the plateau (spread ~1.6%).
 
 ### 5.3 Diagnostics for PostgreSQL (D5 and phase timings)
 
-**D5 — monitored runs (2026-12-14, one ring and one random run).**
+**D5 — monitored runs (one ring and one random run).**
 
 | Pattern | TPS | Latency | Blocking rows (BlockingPID=0) | `transactionid` wait samples | Prepared observations | Prepared age mean / max |
 |---|---:|---:|---:|---:|---:|---|
@@ -694,7 +760,7 @@ TPS. Against single MySQL t32 (1,463.01 TPS) the tax is 9.8×.
 | 64 | 201.41 | 0.14 | 317.56 ms | 374.68 ms | 399.53 ms |
 
 **D5-MYSQL and D5-MIXED — monitored diagnostics (one ring and one
-random run each, 2026-12-21).**
+random run each).**
 
 | Configuration | Pattern | TPS | Latency | MySQL lock-wait rows (samples) | XA PREPARE blocker rows | XA prepared observations | Other-side prepared observations |
 |---|---|---:|---:|---:|---:|---:|---|
@@ -731,7 +797,8 @@ and inverted with respect to the throughput plateau: 21 ms → 320 TPS
 PostgreSQL phases are sub-millisecond, whereas every MySQL prepare and
 commit phase costs ~20 ms (InnoDB redo log + binary log durable
 writes). The heterogeneous configuration sits between the two
-homogeneous ones — one heavy MySQL side plus one light PostgreSQL side.
+homogeneous ones — one heavy MySQL side plus one light PostgreSQL
+side.
 
 ### 5.5 Summary of results
 
@@ -751,43 +818,54 @@ holds exactly at 32 threads.
 
 ### 6.1 Answer to the research question
 
-The empirical answer is:
+The empirical answer, hypothesis by hypothesis:
 
-- **Row-lock contention is not the bottleneck.** Changing the access
+- **H1 (row-lock contention) is rejected.** Changing the access
   pattern from ring to random does not change throughput (308.1 vs
   304.3 TPS in D3; 320.6 vs 318.8 TPS under monitoring in D5;
-  148.4 vs 148.5 TPS in MySQL D5; 201.5 vs 200.5 TPS in mixed D5),
-  even though lock waiting drops by an order of magnitude. The remaining
-  workload factors (account cardinality ×10, pool size 10–40, thread
-  count 8–64) also leave the plateau unchanged.
-- **XA/2PC coordination overhead is the binding constraint.** Every
-  transaction pays a ~20 ms coordinator window on
-  PostgreSQL–PostgreSQL between sub-millisecond prepare and commit
-  phases. This caps completion at ~1 / 0.0031 s ≈ 320 TPS and, by
-  Little's law, produces latency that grows linearly with workers.
-  The same mechanism explains the other pairings: the heavier the 2PC
-  commit path (MySQL's double durable writes), the lower the ceiling
-  and the larger total 2PC phase time.
+  148.4 vs 148.5 TPS in D5-MYSQL; 201.5 vs 200.5 TPS in D5-MIXED),
+  even though lock waiting drops by an order of magnitude. The
+  remaining workload factors — account cardinality ×10, pool size
+  10–40, thread count 8–64 — also leave the plateau unchanged.
+  Contention is real (the ring pattern does create lock convoys), but
+  it is not the rate-limiting step.
+
+- **H2 (XA/2PC coordination overhead) is confirmed.** Every
+  transaction resides in a coordinator window of ~16–21 ms on
+  PostgreSQL–PostgreSQL (DEBUG-measured median 20 ms; database-side
+  prepared age at real load 16–21 ms), between sub-millisecond
+  prepare and commit phases. All workers serialise through this stage:
+  the plateau of 320.06 TPS implies an effective serial service of
+  1 / 320.06 ≈ 3.1 ms per transaction, and workers queue behind it, so
+  latency grows linearly with thread count while the rate stays fixed.
+  Little's law applied inside the stage is consistent: a residence
+  time of ~16–21 ms at 320 TPS implies ~5–7 transactions inside the
+  coordination stage on average, with the remaining workers queued in
+  front of it. The same mechanism explains the other pairings: the
+  heavier the 2PC commit path (MySQL's double durable writes), the
+  lower the ceiling and the larger the total 2PC phase time.
 
 ### 6.2 Interpretation
 
 The evidence fits the picture of a fixed-rate coordination point.
 Under 32 threads the PostgreSQL–PostgreSQL plateau is 320.06 ± 0.42
 TPS; the workers' mean latency (99.95 ms) is exactly 32 / 320.06,
-meaning that workers spend almost all their time waiting behind the
-coordinator rather than doing database work. Under the ring pattern
-the number of waiting-lock observations is higher, but that queue is
-not the rate-limiting step: replacing the ring with random pairs
-moves the waiting and not the throughput.
+meaning that workers spend almost all of their time waiting behind
+the coordinator rather than doing database work. Under the ring
+pattern the number of waiting-lock observations is higher, but that
+queue is not the rate-limiting step: replacing the ring with random
+pairs moves the waiting and not the throughput.
 
 Across engines the ranking is consistent throughout: PostgreSQL
 phases cost sub-millisecond, MySQL prepare/commit phases cost ~20 ms
-each, and the mixed configuration pays the heavy side once.
+each, and the mixed configuration pays the heavy side once. The
+plateau ordering (320 → 201 → 149 TPS) is the mirror image of the
+per-transaction 2PC cost ordering (21 → 50 → 67 ms).
 
 ### 6.3 Engineering findings
 
-The MySQL extension required non-obvious fixes, documented here for
-reproducibility:
+Running XA transactions through MySQL required non-obvious
+configuration, documented here for reproducibility:
 
 1. **No XA suspend/resume in MySQL Connector/J.** With Hibernate's
    default per-statement connection release, Atomikos suspends and
@@ -797,12 +875,13 @@ reproducibility:
    (`hibernate.connection.handling_mode = DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION`,
    applied only for `jdbc:mysql://` accounts URLs).
 2. **Borrow timeout.** Under the ring workload MySQL XA sessions hold
-   connections longer than the 30 s default borrow timeout; pools
-   raised it to 300 s for MySQL and mixed profiles
+   connections longer than the 30 s default borrow timeout; the
+   MySQL/mixed profiles raise it to 300 s
    (`distributed.datasource.borrow-timeout`).
-3. **JTA and benchmark timeouts.** Default JTA timeout 10 s was
-   exceeded by MySQL transactions under diagnostic logging; set to
-   300 s from 2026-12-18 onward. Benchmark futures wait 30/60 min.
+3. **JTA and benchmark timeouts.** The default JTA timeout of 10 s
+   was exceeded by MySQL transactions under diagnostic logging; the
+   MySQL and mixed profiles set it to 300 s. Benchmark futures wait
+   30/60 minutes.
 4. **In-doubt transactions after force-killed runs.** A killed JVM can
    leave prepared transactions holding row locks, blocking resets
    (`ERROR 1205` on MySQL, hanging resets on PostgreSQL).
@@ -810,10 +889,10 @@ reproducibility:
    transactions; PostgreSQL in-doubt transactions are rolled back the
    same way manually with `ROLLBACK PREPARED`. Stale Atomikos journals
    (`tmlog*`) are removed together with this cleanup before re-running.
-5. **Monitoring timestamp defect (PostgreSQL).** The
-   `PreparedUTC` column from the December D5 PostgreSQL captures has
-   a malformed `HH24` fragment; `PreparedAgeMs` is valid and
-   `monitor-postgres.ps1` now builds the timestamp with two
+5. **Monitoring timestamp defect (PostgreSQL).** The `PreparedUTC`
+   column of the recorded D5 PostgreSQL prepared captures has a
+   malformed `HH24` fragment; `PreparedAgeMs` is valid and
+   `monitor-postgres.ps1` builds the timestamp correctly with two
    concatenated `to_char` calls.
 
 ### 6.4 Practical implications
@@ -833,13 +912,13 @@ reproducibility:
 
 - The exact step inside the coordinator window was not isolated.
   Candidate explanations include Atomikos journal writes and internal
-  locking; profiling the transaction manager during a plateau run, or
-  isolating the journal write, is future work. The confirmed verdict
-  does not depend on that detail.
+  transaction-manager locking; profiling the transaction manager
+  during a plateau run, or isolating the journal write, is future
+  work. The confirmed verdict does not depend on that detail.
 - Only one heterogeneous direction was measured (MySQL accounts,
   PostgreSQL transfers).
 - All measurements come from one laptop; the relative comparisons are
-  controlled with anchors and uniform protocol, but absolute numbers
+  controlled with anchors and a uniform protocol, but absolute numbers
   are machine-specific.
 - The 5-repetition protocol makes small differences (a few percent)
   indistinguishable from noise.
@@ -857,50 +936,45 @@ PostgreSQL and MySQL. The controlled experiment matrix rejects the
 hypothesis that row-lock contention explains the distributed
 throughput ceiling and confirms that the XA/2PC coordination window is
 the binding constraint. On PostgreSQL–PostgreSQL the plateau is
-320 TPS versus 8,765 TPS in single-database mode; on MySQL–PostgreSQL
-it is 201 TPS; on MySQL–MySQL 149 TPS. The ordering is mirrored by the
-per-transaction 2PC phase cost (21, 50 and 67 ms), and the
-within-configuration evidence (D3/D5 and their MySQL/mixed
+320 TPS versus 8,765 TPS in single-database mode; on
+MySQL–PostgreSQL it is 201 TPS; on MySQL–MySQL 149 TPS. The ordering
+is mirrored by the per-transaction 2PC phase cost (21, 50 and 67 ms),
+and the within-configuration evidence (D3/D5 and their MySQL/mixed
 counterparts) shows that changing the lock pattern removes the waiting
 without changing the ceiling.
 
 The work also contributes a reproducible implementation and dataset:
 an engine-agnostic Atomikos XA configuration, a uniform benchmark
 protocol with correctness gates, monitoring and phase-timing
-instrumentation, and a committed data provenance chain from raw CSVs
-to the verdict.
+instrumentation, and a curated data chain from raw captures to the
+verdict.
 
 ---
 
-## Appendix A — Repository and Provenance
+## Appendix A — Repository and Document Map
 
-- Repository root:
-  `C:\Users\stama\Documents\thesis-production\distributed-transaction-lab`
-- Git history (curated): 30 result/tooling commits from 2026-12-04 to
-  2026-12-21 (`main`); baseline tag `baseline-2026-12-04`; archive tag
-  `archive/full-history-2026-12-21` for the pre-curation development
-  history.
-- Documents:
-  - `distributed-transaction-lab-context.md` — this thesis document;
-  - `BENCHMARKS.md` — full benchmark report with tables, verdict and
-    block-to-commit provenance;
-  - `COMMANDS.md` — operational command reference;
-  - `benchmarks/README.md` — dataset layout, formats and caveats.
-- The block-to-commit table is in `BENCHMARKS.md` Section 10. The
-  thesis-relevant blocks were committed under the new curated history
-  as: S1 `02515e2`, S2 `05f0451`, D1 `a217c20`, D2 `94e22f7`, D3
-  `e3f97ad`, D4 `99e061d`, D5 `e6ec2ba`, phase timings `bb7d762`,
-  MySQL integration `7a8655c`, MySQL environment `89bb853`, S1-MYSQL
-  `1f0b415`, D1-MYSQL `cddd6bb`, D1-MIXED `f7595e5`, D5-MYSQL/mixed
-  runs `27d11e7`, monitoring captures `fe79d8a`, MySQL/mixed phase
-  timings `feb76d6`, curated dataset layout `c37bfee`.
+The repository is self-contained: application source, correctness and
+benchmark code, provisioning and measurement scripts, schema dumps and
+the curated dataset.
+
+| Item | Content |
+|---|---|
+| `src/` | Java 21 / Spring Boot application, integration and correctness tests, benchmark harness, engine profiles |
+| `db/` | schema-only dumps of the PostgreSQL and MySQL test databases |
+| `benchmarks/` | curated dataset: environment captures, per-block results and logs, D5 monitoring captures, 2PC phase-timing CSVs |
+| `*.ps1`, `run-2pc-debug.cmd` | benchmark driver, monitoring, environment capture, reset and recovery scripts |
+| `THESIS.md` | this document |
+| `BENCHMARKS.md` | full benchmark report: all result tables, cross-engine synthesis, verdict, artifact index |
+| `COMMANDS.md` | operational reference: setup, benchmark protocol, diagnostics, recovery |
+| `benchmarks/README.md` | dataset layout, file formats, reading conventions and known caveats |
+| `README.md` | repository overview |
 
 ## Appendix B — Artifact Map
 
 | Artifact | Location under `benchmarks/` |
 |---|---|
-| PostgreSQL environment | `environment/environment-postgresql-20261205.md` |
-| MySQL environment | `environment/environment-mysql-20261218.md` |
+| PostgreSQL environment | `environment/environment-postgresql.md` |
+| MySQL environment | `environment/environment-mysql.md` |
 | Per-block results and logs | `results/<block>/` (12 block folders; see `benchmarks/README.md`) |
 | D5 monitoring captures | `monitoring/<session>/` (6 session folders) |
 | Phase timings | `phase-timings/2pc-phase-timings-{postgresql,mysql,mixed}.csv` |
@@ -912,11 +986,11 @@ to the verdict.
   before benchmarks (`COMMANDS.md` Section 3).
 - Measured runs are unmonitored; D5 runs carry the monitors.
 - After any force-killed run: resolve in-doubt XA transactions
-  (`clean-mysql-xa.ps1` for MySQL; `ROLLBACK PREPARED` for PostgreSQL)
-  and remove stale `tmlog*` journals before re-running.
+  (`clean-mysql-xa.ps1` for MySQL; `ROLLBACK PREPARED` for
+  PostgreSQL) and remove stale `tmlog*` journals before re-running.
 - Raw Atomikos DEBUG logs live in `benchmarks/debug-logs/` (gitignored)
-  and are regenerated with `run-2pc-debug.cmd`; the committed
-  `phase-timings/` CSVs are the durable analysis outputs.
+  and are regenerated with `run-2pc-debug.cmd`; the `phase-timings/`
+  CSVs in this repository are the durable analysis outputs.
 
 ## References
 
