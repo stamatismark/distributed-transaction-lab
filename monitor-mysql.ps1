@@ -186,11 +186,19 @@ try {
 
         $rowValues = [System.Collections.Generic.List[string]]::new()
         $rowValues.Add($sampleTime)
-        $deltas = [ordered]@{}
+
+        # Cumulative values first (in header order), then all deltas
+        # (in header order), then the CPU total.
         foreach ($name in $statusVariables) {
             $current = $statusValues[$name]
             if ($null -eq $current) { $current = '' }
             $rowValues.Add([string]$current)
+        }
+
+        $deltas = [ordered]@{}
+        foreach ($name in $statusVariables) {
+            $current = $statusValues[$name]
+            if ($null -eq $current) { $current = '' }
             $delta = ''
             if ($null -ne $script:previousStatus -and "$current" -ne '' -and "$($script:previousStatus[$name])" -ne '') {
                 $delta = ([long]$current - [long]$script:previousStatus[$name]).ToString($invariant)
@@ -207,7 +215,7 @@ try {
         $activityWriter.Flush(); $lockwaitsWriter.Flush(); $xaWriter.Flush(); $statusWriter.Flush()
 
         $commitDelta = $deltas['Com_commit']
-        $waitDelta = $deltas['Innodb_row_lock_waitsDelta']
+        $waitDelta = $deltas['Innodb_row_lock_waits']
         Write-Host "[$sampleTime] Com_commit delta: $commitDelta | row_lock_waits delta: $waitDelta | mysqld CPU total: $([math]::Round($cpuSum,0)) s"
 
         $elapsed = ((Get-Date) - $started).TotalSeconds
