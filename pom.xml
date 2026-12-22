@@ -19,8 +19,9 @@
     <name>distributed-transaction-lab</name>
 
     <description>
-        Performance and consistency evaluation of single-database
-        and distributed transactions using PostgreSQL and Atomikos 2PC
+        Performance and consistency evaluation of distributed
+        transactions across PostgreSQL and MySQL using Atomikos
+        XA two-phase commit
     </description>
 
     <properties>
