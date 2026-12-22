@@ -129,8 +129,7 @@ Account pairs are chosen in one of two access patterns:
 - **Aggregation:** for each configuration with 5 repetitions, the
   report gives the mean and the sample standard deviation (n−1
   denominator) of the per-run throughput, and the mean of the per-run
-  latency metrics. Anchors use a single run and show no standard
-  deviation.
+  latency metrics.
 - **Little's law** is used as a consistency check: thread count divided
   by mean throughput gives the mean latency that the system should
   exhibit if workers are queueing behind a fixed-rate point.
@@ -161,8 +160,8 @@ Operational controls:
   re-measures a reference configuration in the same session to
   quantify machine-state drift. Anchors are single runs.
 - **Safety limits.** Benchmark futures time out after 30 minutes
-  (warm-up) and 60 minutes (measured phase); JTA timeout 300 s in the
-  MySQL and mixed profiles.
+  (warm-up) and 60 minutes (measured phase); the JTA timeout is
+  configured per profile (Section 2.3).
 
 ### 3.4 Correctness gate and data hygiene
 
@@ -347,10 +346,9 @@ Pool 20, 1,000 accounts, ring pattern.
 | 32 | **1,463.01** | 23.22 | 21.86 ms | 19.05 ms | 48.18 ms | 68.30 ms |
 | 64 | 1,530.25 | 24.36 | 41.79 ms | 32.53 ms | 119.96 ms | 187.99 ms |
 
-Single-database MySQL reaches ~1,500 TPS, about 6× below PostgreSQL's
-8,765 TPS under equivalent durability. Each MySQL commit pays two
-durable writes (InnoDB redo log + binary log) where PostgreSQL pays
-one.
+Single-database MySQL reaches ~1,500 TPS, about 6× below PostgreSQL
+under equivalent durability, consistent with its two durable writes
+per commit (InnoDB redo log and binary log).
 
 ### 5.2 D1-MYSQL — Distributed MySQL–MySQL thread scaling (25 runs)
 
@@ -404,16 +402,14 @@ and `collect-pgstats.ps1` on the PostgreSQL side.
 | ring | 200.53 | 159.53 ms | 1,401 (256) | 249 | 1,888 | 0 | 1,912 (21.46 / 78.91 ms) |
 | random | 201.49 | 158.77 ms | 94 (80) | 3 | 2,522 | 0 | 2,541 (29.26 / 106.16 ms) |
 
-The same pattern as PostgreSQL repeats in both configurations: the
-ring workload produces an order of magnitude more lock waiting (17×
-more lock-wait rows in MySQL–MySQL, 15× in the mixed configuration,
-with XA prepares among the blockers) at **unchanged throughput**.
-In the mixed configuration the contention appears on the MySQL
-(accounts) side; the PostgreSQL transfers side shows no blocking rows
-and no `transactionid` waits. `MysqldCpuSeconds` in the status files
-is 0 because process CPU time could not be read for the `mysqld`
-service on this host; the MySQL status files' column-order repair is
-noted in `benchmarks/README.md`.
+The pattern matches PostgreSQL: lock waiting changes by an order of
+magnitude between patterns (17× in MySQL–MySQL, 15× in the mixed
+configuration) while throughput does not. In the mixed configuration
+the contention sits on the MySQL accounts side (XA prepares among the
+blockers); the PostgreSQL transfers side shows no blocking rows and no
+`transactionid` waits. `MysqldCpuSeconds` is 0 because process CPU
+time could not be read for the `mysqld` service on this host; the
+status-file caveats are documented in `benchmarks/README.md`.
 
 ### 5.5 Phase timings across engines
 
@@ -451,18 +447,13 @@ logging; the cross-engine ordering is the structural finding.
 | MySQL(accounts)–PostgreSQL(transfers) | — | 201.28 TPS | — | 158.93 ms | 50 ms |
 | MySQL–MySQL | 1,463.01 TPS | 149.12 TPS | 9.8× | 214.53 ms | 67 ms |
 
-Three independent observations support the same conclusion:
-
-1. **Plateau ordering mirrors 2PC cost ordering.** Throughput at the
-   plateau (320 → 201 → 149 TPS) decreases as total 2PC phase time
-   increases (21 → 50 → 67 ms).
-2. **Lock waiting changes with workload, not with throughput.** D3 and
-   D5 show 13–17× more row-lock waiting under ring than under random
-   in every configuration, with throughput unchanged.
-3. **Single-database engines themselves differ by 6×** (PostgreSQL
-   8,765 TPS vs MySQL 1,463 TPS at t32), consistent with the number
-   of durable writes per commit. Distributed operation then pays the
-   multi-phase commit path on top of the per-engine commit cost.
+Three observations align. The plateau ordering mirrors the 2PC cost
+ordering (320 → 201 → 149 TPS vs 21 → 50 → 67 ms). Lock waiting
+varies with the access pattern, not with throughput (13–17× more
+waiting under ring in every configuration, Section 5.4). And the
+engines' single-database baselines already differ ~6×, consistent
+with their durable writes per commit — 2PC then adds its multi-phase
+path on top of the per-engine cost.
 
 ## 7. Verdict
 
@@ -476,46 +467,37 @@ Three independent observations support the same conclusion:
 
 **Answer to the central question.** The ~320 TPS distributed
 PostgreSQL ceiling is **not** caused by row-lock contention on
-`bank_accounts`. It is the price of the 2PC coordination path: each
-transaction pays a coordinator window (~20 ms between sub-millisecond
-database phases), capping completion at ~320 TPS; worker latency grows
-linearly with thread count as workers queue behind that point.
-Relative to the single-database baseline the consistency tax is 27.4×
-in throughput (8,765 → 320 TPS at 32 threads) or ~96 ms of additional
-per-transaction latency (3.65 → 99.95 ms). The same mechanism governs
-the other engine pairings: the heterogeneous plateau (201 TPS) sits
-between the two homogeneous ones (320 and 149 TPS), tracking the
-engines' commit-path costs.
+`bank_accounts`; it is the price of the 2PC coordination path. Each
+transaction passes through a coordinator window (~20 ms between
+sub-millisecond database phases), and all workers serialise behind it:
+the rate is capped while latency grows linearly with thread count
+(Section 4.3). The other engine pairings follow the same mechanism,
+with the plateau tracking the commit-path cost of the heavier side
+(Sections 5.4–5.5).
 
-**Future work.** Pinpointing the exact step inside the coordination
-window that consumes the time (candidate explanations include the
-Atomikos journal write and transaction-manager internal locking) is
-left to future investigation. The confirmed conclusion — that the 2PC
-coordination window is the binding constraint — does not depend on
-that detail.
+**Future work.** Pinpointing the step inside the coordination window
+that consumes the time (Atomikos journal write and transaction-manager
+internal locking are the candidates) is left to future investigation;
+the verdict does not depend on that detail.
 
 ## 8. Validity and Limitations
 
-- **Single host.** All measurements come from one laptop (idle during
-  measured runs). Cross-session drift was measured (S2 anchor: −7.0%;
-  D3 anchor: −4.9%) and controlled with same-session anchors; absolute
-  numbers should not be generalised to other hardware.
-- **DEBUG overhead.** Phase timings come from Atomikos DEBUG logging,
-  which slows the run (effective ~19.5 TPS for PostgreSQL). Only
-  relative phase structure and cross-engine ordering are interpreted.
-- **Monitoring overhead.** D5 runs had 1 s monitoring active (separate
-  database sessions) and are diagnostic single runs; their throughput
-  matches the unmonitored plateau (318.8–320.6 TPS PostgreSQL at t32),
-  indicating negligible interference.
-- **Values in `mysql-status-*.csv`.** Column-order repair (see
-  `benchmarks/README.md`) reordered values deterministically; no
-  values were changed. `Com_commit` does not count XA commits, so
-  `Innodb_row_lock_waits` deltas and the lock-wait captures were used.
-- **Anchors have n = 1.** They are reference measurements for drift
-  only, not distributional estimates.
-- **Interpretation of the mixed configuration.** The heterogeneous
-  block places only the accounts on MySQL; no second heterogeneous
-  direction (PostgreSQL accounts, MySQL transfers) was measured.
+- **Single host, five repetitions per configuration.** All
+  measurements come from one idle laptop; same-session anchors (n = 1)
+  quantify cross-session drift (−4.9% to −7.0%). Every comparison
+  shares the host, but absolute values are machine-specific and
+  differences of a few percent are within noise.
+- **Instrumented runs are diagnostic.** Atomikos DEBUG slows the
+  phase-timing runs (effective ~19.5 TPS for PostgreSQL); only phase
+  structure and cross-engine ordering are interpreted. D5 monitoring
+  does not perturb the plateau (Section 4.7).
+- **Recorded-capture defects are bounded and documented.** The
+  `mysql-status-*.csv` column-order repair changed no values, and
+  `Com_commit` does not count XA commits, so `Innodb_row_lock_waits`
+  deltas and the lock-wait captures are the informative counters (see
+  `benchmarks/README.md`).
+- **One heterogeneous direction.** Only MySQL accounts with
+  PostgreSQL transfers was measured.
 
 ## 9. Engineering Notes from the MySQL Integration
 
