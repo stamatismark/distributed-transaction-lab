@@ -21,9 +21,6 @@ The central research question is:
 
 All raw result files cited here are stored under `benchmarks/` (see
 `benchmarks/README.md` for the directory layout, formats and caveats).
-The dataset was collected between 2026-12-05 and 2026-12-21. Every
-experiment block is recorded in a dedicated git commit; the provenance
-table is in Section 10.
 
 ## 2. Environment and Configuration
 
@@ -43,7 +40,7 @@ table is in Section 10.
 
 ### 2.2 Database settings
 
-PostgreSQL (from `benchmarks/environment/environment-postgresql-20261205.md`):
+PostgreSQL (from `benchmarks/environment/environment-postgresql.md`):
 
 | Setting | Value |
 |---|---|
@@ -55,7 +52,7 @@ PostgreSQL (from `benchmarks/environment/environment-postgresql-20261205.md`):
 | `work_mem` | 4096 kB |
 | `wal_sync_method` | open_datasync |
 
-MySQL (from `benchmarks/environment/environment-mysql-20261218.md`):
+MySQL (from `benchmarks/environment/environment-mysql.md`):
 
 | Setting | Value |
 |---|---|
@@ -74,10 +71,10 @@ log in MySQL). Schema-only dumps of the test databases are in `db/`.
 ### 2.3 Atomikos and test profiles
 
 - `com.atomikos.icatch.max_actives=100` (`src/test/resources/transactions.properties`).
-- `com.atomikos.icatch.default_jta_timeout`: library default 10 s
-  during the PostgreSQL blocks; set to 300 s from 2026-12-18 onward
-  (MySQL/mixed blocks and diagnostics) because MySQL XA transactions
-  under the ring workload could exceed the shorter limit.
+- `com.atomikos.icatch.default_jta_timeout`: library default 10 s in
+  the PostgreSQL blocks; 300 s in the MySQL and mixed blocks and
+  diagnostics, because MySQL XA transactions under the ring workload
+  can exceed the shorter limit.
 - `com.atomikos.icatch.serial_jta_transactions=true` is the Atomikos
   default and was not changed.
 - Test transaction-manager id `transaction-lab-distributed-tests`.
@@ -116,7 +113,7 @@ record in the transfers database (JdbcTemplate, XA resource
 
 Account pairs are chosen in one of two access patterns:
 
-- `ring` (default, the historical workload): transfer index `i` uses
+- `ring` (the default workload): transfer index `i` uses
   `fromIndex = i % accountCount` and `toIndex = (i + 1) % accountCount`.
   Consecutive transfers always share an adjacent account.
 - `random`: two distinct accounts chosen uniformly at random per
@@ -164,21 +161,21 @@ Operational controls:
   re-measures a reference configuration in the same session to
   quantify machine-state drift. Anchors are single runs.
 - **Safety limits.** Benchmark futures time out after 30 minutes
-  (warm-up) and 60 minutes (measured phase); JTA timeout 300 s from
-  2026-12-18.
+  (warm-up) and 60 minutes (measured phase); JTA timeout 300 s in the
+  MySQL and mixed profiles.
 
 ### 3.4 Correctness gate and data hygiene
 
 Every run is accepted only if the benchmark test reports:
 attempts = 50,000, successful = 50,000, failed = 0, and
 `Balance consistency: VERIFIED` (sum of account balances unchanged to
-the cent after the run). A failure aborts the driver. Each completed
-block was committed to git in its own commit. Result CSVs use a decimal
-comma; the parse recipe and caveats are in `benchmarks/README.md`.
+the cent after the run). A failure aborts the driver. Result CSVs use
+a decimal comma; the parse recipe and caveats are in
+`benchmarks/README.md`.
 
 ## 4. Results — PostgreSQL
 
-### 4.1 S1 — Single-database thread scaling (2026-12-05, 25 runs)
+### 4.1 S1 — Single-database thread scaling (25 runs)
 
 Pool size 20, 1,000 accounts, 5 repetitions per thread count.
 
@@ -194,7 +191,7 @@ Throughput saturates at 32 threads (~8.8k TPS). At 64 threads
 throughput does not increase while the latency tail widens
 (oversubscription).
 
-### 4.2 S2 — Single-database pool scaling (2026-12-10, 10 runs + anchor)
+### 4.2 S2 — Single-database pool scaling (10 runs + anchor)
 
 32 threads, 1,000 accounts. The p20 row is a same-session anchor.
 
@@ -205,11 +202,11 @@ throughput does not increase while the latency tail widens
 | 40 | 7,956.83 | 134.58 | 4.02 ms | 2.94 ms | 10.74 ms | 16.19 ms |
 
 Pool size 20 is the best of the three in this range. The anchor
-(8,149.89 TPS) against S1's t32 measured five days earlier (8,764.80)
-quantifies **−7.0% cross-session drift**, which is why later blocks use
-same-session anchors.
+(8,149.89 TPS) against S1's t32 measured in a different session
+(8,764.80) quantifies **−7.0% cross-session drift**, which is why
+the remaining blocks use same-session anchors.
 
-### 4.3 D1 — Distributed PostgreSQL thread scaling (2026-12-10, 25 runs)
+### 4.3 D1 — Distributed PostgreSQL thread scaling (25 runs)
 
 Distributed PostgreSQL–PostgreSQL, pool 20, 1,000 accounts, reset
 before every run.
@@ -231,7 +228,7 @@ TPS), distributed throughput is 27.4× lower (3.65% of the single
 baseline), with ~96 ms of added per-transaction latency
 (3.65 → 99.95 ms).
 
-### 4.4 D2 — Account cardinality (2026-12-10, 10 runs)
+### 4.4 D2 — Account cardinality (10 runs)
 
 32 threads, pool 20, ring pattern. The a1000 reference is D1's t32 row.
 
@@ -243,11 +240,11 @@ baseline), with ~96 ms of added per-transaction latency
 
 Ten times more accounts leave throughput unchanged.
 
-### 4.5 D3 — Access pattern, the decisive test (2026-12-10, 1 anchor + 5 runs)
+### 4.5 D3 — Access pattern, the decisive test (1 anchor + 5 runs)
 
 32 threads, pool 20, 1,000 accounts. `random` selects two distinct
 accounts uniformly per transfer, removing the ring adjacency. The ring
-anchor was measured in the same hour.
+anchor was measured in the same session.
 
 | Pattern | Runs | Mean TPS | Std | Mean latency | Mean P50 | Mean P95 | Mean P99 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -257,11 +254,11 @@ anchor was measured in the same hour.
 Randomising the access pattern does not break the plateau (+1.2%
 against its own anchor). If row-lock contention were the binding
 constraint, uncorrelated account pairs would raise throughput
-substantially; they do not. The same-day drift between D1's t32
-(320.06 TPS, 03:18) and the D3 anchor (304.32 TPS, 13:14) is −4.9%,
-justifying the same-session anchor.
+substantially; they do not. The cross-session drift between D1's t32
+(320.06 TPS) and the D3 anchor (304.32 TPS) is −4.9%, justifying the
+same-session anchor.
 
-### 4.6 D4 — Distributed pool scaling (2026-12-13, 1 anchor + 10 runs)
+### 4.6 D4 — Distributed pool scaling (1 anchor + 10 runs)
 
 32 threads, 1,000 accounts, ring pattern. The p20 row is a same-session
 anchor.
@@ -274,7 +271,7 @@ anchor.
 
 Pool size does not move the plateau (total spread ~1.6%).
 
-### 4.7 D5 — Monitored PostgreSQL diagnostics (2026-12-14, 2 runs)
+### 4.7 D5 — Monitored PostgreSQL diagnostics (2 runs)
 
 The only PostgreSQL runs with monitoring active (1 s sampling with
 `monitor-postgres.ps1` and `collect-pgstats.ps1`).
@@ -290,10 +287,10 @@ transactions (2PC phase 1) acting as blockers: waiters queue behind
 the coordinator's window rather than behind user-row lock holders. The
 `pgstats` captures (`pg_stat_database` deltas, `pg_stat_wal`,
 PostgreSQL process CPU) are stored in
-`benchmarks/monitoring/d5-postgresql-ring-20261214-002653/` and
-`benchmarks/monitoring/d5-postgresql-random-20261214-003810/`.
+`benchmarks/monitoring/d5-postgresql-ring/` and
+`benchmarks/monitoring/d5-postgresql-random/`.
 
-### 4.8 PostgreSQL 2PC phase timings (DEBUG run, 2026-12-16)
+### 4.8 PostgreSQL 2PC phase timings (Atomikos DEBUG diagnostic run)
 
 A dedicated diagnostic run (`run-2pc-debug.cmd`: 5,000 transfers, 500
 warm-up, 32 threads, pool 20, 1,000 accounts, Atomikos DEBUG narrowed
@@ -333,12 +330,12 @@ prepared-transaction age measured in D5 (~16–21 ms mean).
 
 ## 5. Results — MySQL and Heterogeneous
 
-MySQL Server 8.4.13 with full durability (Section 2.2) was added on
-2026-12-18. Three configurations were measured on the same machine and
-protocol: single MySQL, distributed MySQL–MySQL, and heterogeneous
-MySQL (accounts) – PostgreSQL (transfers).
+MySQL Server 8.4.13 with full durability (Section 2.2) completes the
+evaluated engine set. Three configurations were measured on the same
+machine and protocol: single MySQL, distributed MySQL–MySQL, and
+heterogeneous MySQL (accounts) – PostgreSQL (transfers).
 
-### 5.1 S1-MYSQL — Single-database MySQL thread scaling (2026-12-18, 25 runs)
+### 5.1 S1-MYSQL — Single-database MySQL thread scaling (25 runs)
 
 Pool 20, 1,000 accounts, ring pattern.
 
@@ -355,7 +352,7 @@ Single-database MySQL reaches ~1,500 TPS, about 6× below PostgreSQL's
 durable writes (InnoDB redo log + binary log) where PostgreSQL pays
 one.
 
-### 5.2 D1-MYSQL — Distributed MySQL–MySQL thread scaling (2026-12-18, 25 runs)
+### 5.2 D1-MYSQL — Distributed MySQL–MySQL thread scaling (25 runs)
 
 Pool 20, 1,000 accounts, ring pattern, reset before every run.
 
@@ -372,7 +369,7 @@ with minimal variance, latency linear in thread count (Little's law:
 32 / 0.21453 s = 149.2 TPS). Against single-database MySQL t32
 (1,463.01 TPS) the distributed tax is 9.8×.
 
-### 5.3 D1-MIXED — Heterogeneous thread scaling (2026-12-18, 25 runs)
+### 5.3 D1-MIXED — Heterogeneous thread scaling (25 runs)
 
 Accounts on MySQL, transfers on PostgreSQL. Pool 20, 1,000 accounts,
 ring pattern, reset before every run.
@@ -385,7 +382,7 @@ ring pattern, reset before every run.
 | 32 | **201.28** | 0.04 | 158.93 ms | 156.51 ms | 213.86 ms | 233.49 ms |
 | 64 | 201.41 | 0.14 | 317.56 ms | 315.84 ms | 374.68 ms | 399.53 ms |
 
-### 5.4 D5-MYSQL and D5-MIXED — Monitored diagnostics (2026-12-21, 2 + 2 runs)
+### 5.4 D5-MYSQL and D5-MIXED — Monitored diagnostics (2 + 2 runs)
 
 Diagnostic runs with monitoring active. MySQL captures used
 `monitor-mysql.ps1` (activity, `sys.innodb_lock_waits` lock-wait pairs,
@@ -418,7 +415,7 @@ is 0 because process CPU time could not be read for the `mysqld`
 service on this host; the MySQL status files' column-order repair is
 noted in `benchmarks/README.md`.
 
-### 5.5 Phase timings across engines (2026-12-21)
+### 5.5 Phase timings across engines
 
 The identical DEBUG + `parse-2pc-phases.ps1` procedure was repeated
 for MySQL–MySQL and heterogeneous MySQL–PostgreSQL. Each pairing
@@ -471,7 +468,7 @@ Three independent observations support the same conclusion:
 
 | Hypothesis | Experiment | Result | Status |
 |---|---|---|---|
-| Row-lock contention (ring adjacency) dominates | D3 random vs ring anchor | 308.12 vs 304.32 TPS, same hour | **Rejected** |
+| Row-lock contention (ring adjacency) dominates | D3 random vs ring anchor | 308.12 vs 304.32 TPS, same session | **Rejected** |
 | Contention is cardinality-driven | D2: accounts ×10 | flat 320–321 TPS | **Rejected** |
 | Connection-pool saturation | D4: pools 10/40 | flat 319–322 TPS | **Rejected** |
 | More threads help | D1: t2→t64 | flat from t8; latency ∝ threads | **Rejected** |
@@ -538,44 +535,38 @@ These findings are part of the reproducibility record:
   parameterised (`distributed.datasource.borrow-timeout`; 300 s in the
   MySQL and mixed profiles).
 - **JTA and benchmark timeouts.** For the same reason the benchmark
-  futures were raised to 30/60 minutes and the JTA timeout to 300 s
-  from 2026-12-18 onward (PostgreSQL blocks used the 10 s Atomikos
-  default).
+  futures were raised to 30/60 minutes and the JTA timeout to 300 s in
+  the MySQL and mixed profiles (the PostgreSQL blocks used the 10 s
+  Atomikos default).
 - **In-doubt XA transactions after forced kills.** A force-killed JVM
   can leave prepared transactions holding row locks; `clean-mysql-xa.ps1`
   lists them with `XA RECOVER` and rolls them back. On PostgreSQL the
   equivalent manual procedure is `ROLLBACK PREPARED '<gid>'`.
 
-## 10. Data Provenance and Artifact Index
+## 10. Artifact Index
 
 Each block folder under `benchmarks/results/` holds the result and
 summary CSVs plus a `logs/` subfolder; monitoring sessions live under
 `benchmarks/monitoring/`; phase-timing CSVs under
-`benchmarks/phase-timings/`.
+`benchmarks/phase-timings/`. File formats, reading conventions and
+known caveats are documented in `benchmarks/README.md`.
 
-| Block | Date | Artifact folder (under `benchmarks/`) | Commit |
-|---|---|---|---|
-| PostgreSQL environment + schemas | 2026-12-05 | `environment/environment-postgresql-20261205.md`, `db/` | `132f5d4` |
-| S1 — single PostgreSQL threads | 2026-12-05 | `results/s1-single-postgresql/` | `02515e2` |
-| S2 — single PostgreSQL pool + anchor | 2026-12-10 | `results/s2-single-postgresql-pool/` | `05f0451` |
-| D1 — distributed PostgreSQL threads | 2026-12-10 | `results/d1-distributed-postgresql/` | `a217c20` |
-| D2 — distributed PostgreSQL cardinality | 2026-12-10 | `results/d2-distributed-postgresql-cardinality/` | `94e22f7` |
-| D3 — distributed PostgreSQL access pattern | 2026-12-10 | `results/d3-distributed-postgresql-access-pattern/` | `e3f97ad` |
-| D4 — distributed PostgreSQL pool + anchor | 2026-12-13 | `results/d4-distributed-postgresql-pool/` | `99e061d` |
-| D5 — monitored PostgreSQL diagnostics + debug runner | 2026-12-14 | `results/d5-distributed-postgresql-monitored/`, `monitoring/d5-postgresql-*` | `e6ec2ba` |
-| 2PC phase-timing parser + PostgreSQL timings | 2026-12-16 | `phase-timings/2pc-phase-timings-postgresql.csv` | `bb7d762` |
-| MySQL + mixed integration | 2026-12-18 | `src/`, `db/schema-mysql-*`, `setup-mysql.ps1` | `7a8655c` |
-| MySQL environment + schemas | 2026-12-18 | `environment/environment-mysql-20261218.md` | `89bb853` |
-| S1-MYSQL | 2026-12-18 | `results/s1-single-mysql/` | `1f0b415` |
-| D1-MYSQL | 2026-12-18 | `results/d1-distributed-mysql/` | `cddd6bb` |
-| D1-MIXED | 2026-12-18 | `results/d1-distributed-mixed/` | `f7595e5` |
-| MySQL debugging tools + monitoring | 2026-12-18/19 | `clean-mysql-xa.ps1`, `monitor-mysql.ps1`, `run-2pc-debug.cmd` | `cb84d1b`, `9fe4c28` |
-| D5-MYSQL + D5-MIXED runs and captures | 2026-12-21 | `results/d5-distributed-mysql-monitored/`, `results/d5-distributed-mixed-monitored/`, `monitoring/d5-mysql-*`, `monitoring/d5-mixed-*` | `27d11e7`, `fe79d8a` |
-| MySQL + mixed phase timings | 2026-12-21 | `phase-timings/2pc-phase-timings-mysql.csv`, `phase-timings/2pc-phase-timings-mixed.csv` | `feb76d6` |
-| Curated dataset layout | 2026-12-22 | folder reorganization, path alignment, documentation | `c37bfee`, `34e887b`, this document |
-
-Historical note: the pre-2026-12-04 dataset (November runs) is
-preserved in git history at tag `baseline-2026-12-04`; failed
-validation attempts and obsolete outputs are documented in
-`benchmarks/README.md`. The full pre-curation development history is
-retained at reference tag `archive/full-history-2026-12-21`.
+| Block | Artifact folder (under `benchmarks/`) |
+|---|---|
+| PostgreSQL environment + schemas | `environment/environment-postgresql.md`, `db/` |
+| S1 — single PostgreSQL threads | `results/s1-single-postgresql/` |
+| S2 — single PostgreSQL pool + anchor | `results/s2-single-postgresql-pool/` |
+| D1 — distributed PostgreSQL threads | `results/d1-distributed-postgresql/` |
+| D2 — distributed PostgreSQL cardinality | `results/d2-distributed-postgresql-cardinality/` |
+| D3 — distributed PostgreSQL access pattern | `results/d3-distributed-postgresql-access-pattern/` |
+| D4 — distributed PostgreSQL pool + anchor | `results/d4-distributed-postgresql-pool/` |
+| D5 — monitored PostgreSQL diagnostics | `results/d5-distributed-postgresql-monitored/`, `monitoring/d5-postgresql-ring/`, `monitoring/d5-postgresql-random/` |
+| 2PC phase-timing parser + PostgreSQL timings | `parse-2pc-phases.ps1`, `phase-timings/2pc-phase-timings-postgresql.csv` |
+| MySQL + mixed integration | `src/`, `db/schema-mysql-*`, `setup-mysql.ps1` |
+| MySQL environment + schemas | `environment/environment-mysql.md` |
+| S1-MYSQL | `results/s1-single-mysql/` |
+| D1-MYSQL | `results/d1-distributed-mysql/` |
+| D1-MIXED | `results/d1-distributed-mixed/` |
+| MySQL debugging tools + monitoring | `clean-mysql-xa.ps1`, `monitor-mysql.ps1`, `run-2pc-debug.cmd` |
+| D5-MYSQL + D5-MIXED runs and captures | `results/d5-distributed-mysql-monitored/`, `results/d5-distributed-mixed-monitored/`, `monitoring/d5-mysql-ring/`, `monitoring/d5-mysql-random/`, `monitoring/d5-mixed-ring/`, `monitoring/d5-mixed-random/` |
+| MySQL + mixed phase timings | `phase-timings/2pc-phase-timings-mysql.csv`, `phase-timings/2pc-phase-timings-mixed.csv` |

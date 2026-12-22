@@ -1,8 +1,8 @@
 # Benchmark Dataset
 
-This directory contains the curated experimental dataset of the study
-(2026-12-05 to 2026-12-21). Every file referenced by `BENCHMARKS.md` is
-stored here, organized by artifact type and experiment block.
+This directory contains the curated experimental dataset of the study.
+Every file referenced by `BENCHMARKS.md` is stored here, organized by
+artifact type and experiment block.
 
 ## Directory Layout
 
@@ -24,12 +24,12 @@ benchmarks/
 │   ├── d5-distributed-mysql-monitored/
 │   └── d5-distributed-mixed-monitored/
 ├── monitoring/                   D5 monitoring captures, one folder per session
-│   ├── d5-postgresql-ring-20261214-002653/
-│   ├── d5-postgresql-random-20261214-003810/
-│   ├── d5-mysql-ring-20261221-004704/
-│   ├── d5-mysql-random-20261221-012027/
-│   ├── d5-mixed-ring-20261221-013506/
-│   └── d5-mixed-random-20261221-014527/
+│   ├── d5-postgresql-ring/
+│   ├── d5-postgresql-random/
+│   ├── d5-mysql-ring/
+│   ├── d5-mysql-random/
+│   ├── d5-mixed-ring/
+│   └── d5-mixed-random/
 └── phase-timings/                per-transaction 2PC phase-timing analysis
     ├── 2pc-phase-timings-postgresql.csv
     ├── 2pc-phase-timings-mysql.csv
@@ -68,46 +68,39 @@ summaries; the raw Atomikos DEBUG logs are not kept in version control
   failed transfers. Runs that fail validation abort the driver and
   produce no result row.
 - **Pattern column.** Every curated result/summary row includes
-  `Pattern` (`ring` or `random`). `ring` is the default historical
-  workload; `random` is used in the access-pattern experiments.
+  `Pattern` (`ring` or `random`). `ring` is the default workload;
+  `random` is used in the access-pattern experiments.
 - **Reset.** Rows labelled with `ResetBetweenRuns` configurations were
   produced after a full test-data reset before every run.
 
-## Provenance Notes and Known Caveats
+## Known Caveats
 
-- **Historical data (pre-2026-12-04).** The 2026-11 result CSVs, logs,
-  monitoring triplets, legacy one-off CSVs and superseded drivers live
-  in git history at tag `baseline-2026-12-04` under `benchmarks/` (for
-  example `git show baseline-2026-12-04:benchmarks/benchmark-results-20261108-104721.csv`).
-  The pre-curation development history, including validation-only
-  smoke-test outputs, is preserved at reference tag
-  `archive/full-history-2026-12-21`.
-- **Raw Atomikos DEBUG logs are not committed.** `run-2pc-debug.cmd`
+- **Raw Atomikos DEBUG logs are not kept in version control.** `run-2pc-debug.cmd`
   writes ~40–55 MB raw logs into `benchmarks/debug-logs/`, which is
   gitignored. The durable analysis output for each run is the
   corresponding `phase-timings/2pc-phase-timings-<engine>.csv`.
-- **PreparedUTC defect in `postgres-prepared-20261214-*.csv`.** The
-  `PreparedUTC` column of both PostgreSQL D5 captures contains
-  malformed timestamps with a literal `HH24` fragment (for example
-  `2026-12-13THH24:27:39.908`) because the SQL format string lost its
-  quoting on the way through PowerShell to `psql`. `PreparedAgeMs` in
-  the same files is valid. `monitor-postgres.ps1` was corrected
-  afterwards to build the timestamp by concatenating two `to_char`
-  calls; new captures are well formed.
+- **PreparedUTC defect in the recorded PostgreSQL D5 prepared
+  captures.** The `PreparedUTC` column of both PostgreSQL D5 captures
+  contains malformed timestamps with a literal `HH24` fragment instead
+  of the hour digits, because the SQL format string lost its quoting
+  on the way through PowerShell to `psql`. `PreparedAgeMs` in the same
+  files is valid. `monitor-postgres.ps1` was corrected to build the
+  timestamp by concatenating two `to_char` calls; captures produced
+  with the corrected script are well formed.
 - **`mysql-status-*.csv` column order.** The four MySQL status capture
-  files were recorded by an earlier build of `monitor-mysql.ps1` that
-  appended each value immediately followed by its delta (interleaved)
-  while the header listed all values first and all deltas second. The
-  files were deterministically reordered to match the header (no
-  values changed), and the script was corrected. `MysqldCpuSeconds` in
-  these files is `0` because process CPU time could not be read for the
-  `mysqld` service processes on this host.
+  files were written with each value immediately followed by its delta
+  (interleaved), while the header lists all values first and all
+  deltas second. The files were deterministically reordered to match
+  the header (no values changed), and `monitor-mysql.ps1` now writes
+  the columns in header order. `MysqldCpuSeconds` in these files is
+  `0` because process CPU time could not be read for the `mysqld`
+  service processes on this host.
 - **`Com_commit` does not count XA commits.** In `mysql-status-*.csv`
   the `Com_commit` counter stays constant during distributed runs
   because the test transactions commit through XA (`XA COMMIT`), not
   through the plain `COMMIT` statement. `Innodb_row_lock_waits` deltas
   and the XA/lock-wait captures are the informative counters.
-- **Validation-only smoke runs excluded.** Two small smoke tests on
-  2026-12-18 (distributed MySQL and mixed, 1,000 transfers) were used
-  only to validate the MySQL integration and are not part of the
-  curated dataset; they remain in the archived history.
+- **Validation-only smoke runs excluded.** Short smoke runs of the
+  distributed MySQL and mixed configurations (1,000 transfers), used
+  only to validate the integration, are not part of the curated
+  dataset.

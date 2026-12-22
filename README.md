@@ -12,7 +12,7 @@ and heterogeneous MySQL (accounts) – PostgreSQL (transfers).
 
 | Document | Purpose |
 |---|---|
-| `distributed-transaction-lab-context.md` | Thesis master document: problem statement, background, design, methodology, results, discussion, conclusion. |
+| `THESIS.md` | Thesis master document: problem statement, background, design, methodology, results, discussion, conclusion. |
 | `BENCHMARKS.md` | Benchmark report: full result tables, cross-engine comparison, verdict, data provenance. |
 | `COMMANDS.md` | Operational reference: one-time setup, per-session preparation, application/tests, benchmark protocol, diagnostics, recovery. |
 | `benchmarks/README.md` | Benchmark dataset layout, formats and known caveats. |
