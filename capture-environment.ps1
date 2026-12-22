@@ -118,24 +118,9 @@ $environmentPath = $null
 try {
     $sections = [System.Collections.Generic.List[string]]::new()
 
-    $captureTime = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    $sections.Add("# Benchmark Environment - $captureTime")
+    $sections.Add("# Benchmark Environment - PostgreSQL")
     $sections.Add("")
     $sections.Add("Captured by ``capture-environment.ps1`` (databases: $($Databases -join ', ')).")
-
-    $toolingCommit = ""
-    try {
-        $gitResult = Invoke-ConsoleCommand "git rev-parse --short HEAD"
-        if (-not $gitResult.Failed) {
-            $toolingCommit = $gitResult.Output.Trim()
-        }
-    } catch {
-        $toolingCommit = ""
-    }
-    if ($toolingCommit) {
-        $sections.Add("")
-        $sections.Add("Repository HEAD at capture time: ``$toolingCommit`` (results produced after this capture should cite the commit they ran from).")
-    }
 
     # --- Operating system and hardware ---------------------------------
 
@@ -256,8 +241,7 @@ ORDER BY name;
     $benchmarksDirectory = Join-Path $PSScriptRoot "benchmarks\environment"
     [void][System.IO.Directory]::CreateDirectory($benchmarksDirectory)
 
-    $dateStamp = Get-Date -Format "yyyyMMdd"
-    $environmentPath = Join-Path $benchmarksDirectory "environment-postgresql-$dateStamp.md"
+    $environmentPath = Join-Path $benchmarksDirectory "environment-postgresql.md"
 
     $utf8 = [System.Text.UTF8Encoding]::new($true)
     $writer = $null

@@ -12,7 +12,7 @@ Set-Location $PSScriptRoot
 # MySQL ENVIRONMENT CAPTURE (run once at the start of a MySQL
 # benchmark session). Records server version, durability- and
 # XA-relevant variables, and schema dumps of the distributed
-# test databases, into benchmarks\environment\environment-mysql-<date>.md.
+# test databases, into benchmarks\environment\environment-mysql.md.
 # Connects as root (it needs global variable access and
 # mysqldump rights) and prompts for the root password.
 # ============================================================
@@ -115,25 +115,9 @@ $environmentPath = $null
 try {
     $sections = [System.Collections.Generic.List[string]]::new()
 
-    $captureTime = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    $sections.Add("# MySQL Benchmark Environment - $captureTime")
+    $sections.Add("# Benchmark Environment - MySQL")
     $sections.Add("")
     $sections.Add("Captured by ``capture-mysql-environment.ps1`` (server ${HostName}:${Port}).")
-
-    $toolingCommit = ""
-    try {
-        $gitResult = cmd /c "git rev-parse --short HEAD 2>&1"
-        if ($LASTEXITCODE -eq 0) {
-            $toolingCommit = ($gitResult | ForEach-Object { [string]$_ }) -join ""
-            $toolingCommit = $toolingCommit.Trim()
-        }
-    } catch {
-        $toolingCommit = ""
-    }
-    if ($toolingCommit) {
-        $sections.Add("")
-        $sections.Add("Repository HEAD at capture time: ``$toolingCommit``.")
-    }
 
     $sections.Add("")
     $sections.Add("## Server")
@@ -199,8 +183,7 @@ try {
     $benchmarksDirectory = Join-Path $PSScriptRoot "benchmarks\environment"
     [void][System.IO.Directory]::CreateDirectory($benchmarksDirectory)
 
-    $dateStamp = Get-Date -Format "yyyyMMdd"
-    $environmentPath = Join-Path $benchmarksDirectory "environment-mysql-$dateStamp.md"
+    $environmentPath = Join-Path $benchmarksDirectory "environment-mysql.md"
 
     $utf8 = [System.Text.UTF8Encoding]::new($true)
     $writer = $null

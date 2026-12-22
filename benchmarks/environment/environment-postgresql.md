@@ -1,8 +1,6 @@
-﻿# Benchmark Environment - 2026-12-05 16:44:28
+﻿# Benchmark Environment - PostgreSQL
 
 Captured by `capture-environment.ps1` (databases: transaction_lab_distributed_test_accounts, transaction_lab_distributed_test_transfers).
-
-Repository HEAD at capture time: `4ad48f4` (results produced after this capture should cite the commit they ran from).
 
 ## Operating system and hardware
 - OS: Microsoft Windows 11 Home (version 10.0.26200)

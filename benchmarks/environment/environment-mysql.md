@@ -1,8 +1,6 @@
-﻿# MySQL Benchmark Environment - 2026-12-18 05:14:05
+﻿# Benchmark Environment - MySQL
 
 Captured by `capture-mysql-environment.ps1` (server localhost:3306).
-
-Repository HEAD at capture time: `dc18235`.
 
 ## Server
 - Version: 8.4.13
