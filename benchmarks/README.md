@@ -1,77 +1,113 @@
-# Benchmarks Directory
+# Benchmark Dataset
 
-This directory receives all new benchmark output (the post-2026-12-04
-dataset). All pre-2026-12-04 raw data was removed from the working tree
-on 2026-12-04 (clean-tree policy) and is preserved unchanged in git
-history — nothing was lost.
+This directory contains the curated experimental dataset of the study
+(2026-12-05 to 2026-12-21). Every file referenced by `BENCHMARKS.md` is
+stored here, organized by artifact type and experiment block.
 
-## New files that will appear here
+## Directory Layout
 
-All CSVs are semicolon-delimited with a header row. Files written by
-`run-benchmarks.ps1` use the decimal comma of the author's locale; the
-monitoring/collector scripts write decimal points. When parsing the
-`run-benchmarks.ps1` CSVs programmatically, replace `,` with `.` before
-an invariant-culture parse (or parse with the el-GR locale). A bare
-invariant-culture parse is wrong: `"6090,8"` is misread as 60908
-(comma interpreted as group separator) — this trap produced phantom
-outliers during the 2026-12-05 session and was corrected.
-
-| Category | Pattern | Produced by |
-|---|---|---|
-| Per-run results | `benchmark-results-<timestamp>.csv` | `run-benchmarks.ps1` |
-| Summary | `benchmark-summary-<timestamp>.csv` | `run-benchmarks.ps1` |
-| Per-run logs | `<timestamp>-<mode>-t<threads>-a<accounts>-p<pool>-r<run>.log` | `run-benchmarks.ps1` |
-| Monitoring triplets | `postgres-activity-<timestamp>.csv`, `postgres-blocking-<timestamp>.csv`, `postgres-prepared-<timestamp>.csv` | `monitor-postgres.ps1` |
-| PostgreSQL statistics | `pgstats-<timestamp>.csv` | `collect-pgstats.ps1` |
-| Environment capture | `environment-<date>.md` | `capture-environment.ps1` |
-| Test DB schemas | `db\schema-<dbname>.sql` (project root `db\`, not this folder) | `capture-environment.ps1` |
-| 2PC phase-timing log | `2pc-debug-t32-a1000-p20-r1.log` (**untracked** — gitignored, kept locally as parsing input; the committed phase-timing summary is the durable evidence) | `run-2pc-debug.cmd` |
-
-Result and summary CSVs generated from 2026-12-04 onward include a
-`Pattern` column (`ring` / `random` access pattern) and files produced
-with `-ResetBetweenRuns` start from reset test data.
-
-## Historical data (pre-2026-12-04) — git history only
-
-The 2026-11-02 … 2026-11-11 result and summary CSVs, per-run logs,
-monitoring triplets, the legacy one-off CSVs
-(`thread-scaling-results.csv`, `thread-scaling-repeated-results.csv`,
-`pool-scaling-results.csv`, `benchmark-10000-results.csv`,
-`benchmark-results.csv`), the superseded drivers
-(`run-thread-scaling.ps1`, `run-pool-scaling.ps1`), and the old
-single-file monitor CSVs (`postgres-monitor-20261111-*.csv`) all live in
-git history at tag `baseline-2026-12-04`, under `benchmarks\`.
-
-Recovery:
-
-``` powershell
-# restore the whole historical folder into the working tree
-git checkout baseline-2026-12-04 -- benchmarks/
-
-# or view a single historical file on stdout
-git show baseline-2026-12-04:benchmarks/benchmark-results-20261108-104721.csv
+```
+benchmarks/
+├── README.md                     this file
+├── environment/                  machine and server environment captures
+├── results/                      per-block experiment output (CSV + logs)
+│   ├── s1-single-postgresql/
+│   ├── s2-single-postgresql-pool/
+│   ├── d1-distributed-postgresql/
+│   ├── d2-distributed-postgresql-cardinality/
+│   ├── d3-distributed-postgresql-access-pattern/
+│   ├── d4-distributed-postgresql-pool/
+│   ├── d5-distributed-postgresql-monitored/
+│   ├── s1-single-mysql/
+│   ├── d1-distributed-mysql/
+│   ├── d1-distributed-mixed/
+│   ├── d5-distributed-mysql-monitored/
+│   └── d5-distributed-mixed-monitored/
+├── monitoring/                   D5 monitoring captures, one folder per session
+│   ├── d5-postgresql-ring-20261214-002653/
+│   ├── d5-postgresql-random-20261214-003810/
+│   ├── d5-mysql-ring-20261221-004704/
+│   ├── d5-mysql-random-20261221-012027/
+│   ├── d5-mixed-ring-20261221-013506/
+│   └── d5-mixed-random-20261221-014527/
+└── phase-timings/                per-transaction 2PC phase-timing analysis
+    ├── 2pc-phase-timings-postgresql.csv
+    ├── 2pc-phase-timings-mysql.csv
+    └── 2pc-phase-timings-mixed.csv
 ```
 
-Exception: `benchmarks\archive\tmlog8279.log` (stray Atomikos
-transaction-journal remnant) was never tracked at the baseline tag —
-`.gitignore` excluded it at that time. It is preserved in git history at
-commit `06e4c17` and can be recovered with
-`git show 06e4c17:benchmarks/archive/tmlog8279.log`.
+## Artifact Categories
 
-## Provenance notes for the historical files
+| Category | Location | Producer | Description |
+|---|---|---|---|
+| Environment capture | `environment/` | `capture-environment.ps1`, `capture-mysql-environment.ps1` | Server versions, durability-relevant settings, hardware summary, schema dumps (`db/`). |
+| Per-run results | `results/<block>/benchmark-results-<timestamp>.csv` | `run-benchmarks.ps1` | One row per measured run: `Timestamp;Mode;Run;Threads;Accounts;PoolSize;Pattern;Attempts;Successful;Failed;DurationSeconds;ThroughputTPS;AverageLatencyMs;P50LatencyMs;P95LatencyMs;P99LatencyMs;LogFile`. |
+| Per-block summary | `results/<block>/benchmark-summary-<timestamp>.csv` | `run-benchmarks.ps1` | One row per configuration: `Mode;Threads;Accounts;PoolSize;Pattern;Runs;AverageTPS;AverageLatencyMs;AverageP95Ms;AverageP99Ms`. |
+| Per-run logs | `results/<block>/logs/<timestamp>-<mode>-t<threads>-a<accounts>-p<pool>-r<run>.log` | `run-benchmarks.ps1` | Full Maven/test console output for one run (configuration, results, correctness validation). |
+| Monitoring captures | `monitoring/<session>/postgres-*.csv`, `mysql-*.csv`, `pgstats-*.csv` | `monitor-postgres.ps1`, `monitor-mysql.ps1`, `collect-pgstats.ps1` | D5 diagnostic sampling at 1 s: PostgreSQL activity/blocking/prepared, MySQL activity/lock-waits/XA-transactions/status, PostgreSQL statistics deltas. |
+| 2PC phase timings | `phase-timings/2pc-phase-timings-<engine>.csv` | `parse-2pc-phases.ps1` | Per-transaction timeline reconstructed from Atomikos DEBUG logs (5,500 transactions per engine pairing). |
 
-- **Failed run 2026-11-11 20:49:57 — no CSV by design.**
-  `20261111-204957-distributed-t32-a1000-p20-r1.log` (at the baseline
-  tag) records a Spring `ApplicationContext` load failure at 20:50:07
-  (bean creation failure for `accountsDataSource` /
-  `entityManagerFactory`). `run-benchmarks.ps1` aborts without writing a
-  `benchmark-results-20261111-204957.csv`, so the absence of that CSV is
-  expected, not lost data.
-- **`PreparedUTC` defect affects only
-  `postgres-prepared-20261111-211823.csv`.** Its `PreparedUTC` column
-  contains malformed timestamps such as
-  `2026-11-11THH24:18:59.125` (literal `THH24`) because the monitor
-  script's `to_char` format string was wrong at that time.
-  `PreparedAgeMs` in the same file is valid. The current
-  `monitor-postgres.ps1` writes the corrected format; no other file is
-  affected.
+The `s1`/`d1` block folders contain 25 per-run logs (5 thread counts x 5
+repetitions); `s2`, `d2`, `d3`, `d4` and the `d5` block folders contain
+between 1 and 15 logs each, corresponding to their repetitions and
+anchors. `environment/` and `phase-timings/` files are analytical
+summaries; the raw Atomikos DEBUG logs are not kept in version control
+(see below).
+
+## Conventions
+
+- **Delimiters and decimal mark.** All CSVs use `;` as field delimiter.
+  Result and summary CSVs written by `run-benchmarks.ps1` use the
+  author's locale decimal comma (e.g. `299,29`); monitoring captures use
+  a decimal point. When parsing results programmatically, replace `,`
+  with `.` before a culture-invariant number parse (or parse with the
+  `el-GR` locale). A bare invariant parse of `"6090,8"` would be
+  misread as `60908` because the comma is taken as a group separator.
+- **Correctness gate.** Every benchmark run is valid only if the
+  benchmark test reports `Balance consistency: VERIFIED` with zero
+  failed transfers. Runs that fail validation abort the driver and
+  produce no result row.
+- **Pattern column.** Every curated result/summary row includes
+  `Pattern` (`ring` or `random`). `ring` is the default historical
+  workload; `random` is used in the access-pattern experiments.
+- **Reset.** Rows labelled with `ResetBetweenRuns` configurations were
+  produced after a full test-data reset before every run.
+
+## Provenance Notes and Known Caveats
+
+- **Historical data (pre-2026-12-04).** The 2026-11 result CSVs, logs,
+  monitoring triplets, legacy one-off CSVs and superseded drivers live
+  in git history at tag `baseline-2026-12-04` under `benchmarks/` (for
+  example `git show baseline-2026-12-04:benchmarks/benchmark-results-20261108-104721.csv`).
+  The pre-curation development history, including validation-only
+  smoke-test outputs, is preserved at reference tag
+  `archive/full-history-2026-12-21`.
+- **Raw Atomikos DEBUG logs are not committed.** `run-2pc-debug.cmd`
+  writes ~40–55 MB raw logs into `benchmarks/debug-logs/`, which is
+  gitignored. The durable analysis output for each run is the
+  corresponding `phase-timings/2pc-phase-timings-<engine>.csv`.
+- **PreparedUTC defect in `postgres-prepared-20261214-*.csv`.** The
+  `PreparedUTC` column of both PostgreSQL D5 captures contains
+  malformed timestamps with a literal `HH24` fragment (for example
+  `2026-12-13THH24:27:39.908`) because the SQL format string lost its
+  quoting on the way through PowerShell to `psql`. `PreparedAgeMs` in
+  the same files is valid. `monitor-postgres.ps1` was corrected
+  afterwards to build the timestamp by concatenating two `to_char`
+  calls; new captures are well formed.
+- **`mysql-status-*.csv` column order.** The four MySQL status capture
+  files were recorded by an earlier build of `monitor-mysql.ps1` that
+  appended each value immediately followed by its delta (interleaved)
+  while the header listed all values first and all deltas second. The
+  files were deterministically reordered to match the header (no
+  values changed), and the script was corrected. `MysqldCpuSeconds` in
+  these files is `0` because process CPU time could not be read for the
+  `mysqld` service processes on this host.
+- **`Com_commit` does not count XA commits.** In `mysql-status-*.csv`
+  the `Com_commit` counter stays constant during distributed runs
+  because the test transactions commit through XA (`XA COMMIT`), not
+  through the plain `COMMIT` statement. `Innodb_row_lock_waits` deltas
+  and the XA/lock-wait captures are the informative counters.
+- **Validation-only smoke runs excluded.** Two small smoke tests on
+  2026-12-18 (distributed MySQL and mixed, 1,000 transfers) were used
+  only to validate the MySQL integration and are not part of the
+  curated dataset; they remain in the archived history.
