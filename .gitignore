@@ -35,5 +35,5 @@ build/
 
 ### Local runtime artifacts ###
 /META-INF/
-tmlog*.log
-benchmarks/2pc-debug-*.log
+tmlog*
+benchmarks/debug-logs/

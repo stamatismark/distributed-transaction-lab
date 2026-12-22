@@ -19,6 +19,10 @@ rem NOTE: the two profiles are passed as TWO separate arguments
 rem (never one comma-joined string): cmd.exe treats commas as
 rem argument separators, which split a comma-joined profiles string
 rem and silently ran the wrong database configuration.
+rem
+rem The raw log goes to benchmarks\debug-logs\, which is gitignored;
+rem the committed analysis output is produced from it by
+rem parse-2pc-phases.ps1.
 set "P1=%~1"
 set "P2=%~2"
 set "TAG=%~3"
@@ -30,5 +34,6 @@ if "%P2%"=="" (
 )
 echo DEBUG run: profiles=%P1%,%P2%  tag=%TAG%
 cd /d "%~dp0"
-call mvnw.cmd test "-Dtest=TransferPerformanceBenchmark" "-Pdistributed" "-Dspring.profiles.active=%P1%,%P2%" "-Dbenchmark.threads=32" "-Dbenchmark.transfers=5000" "-Dbenchmark.warmup=500" "-Dbenchmark.pool-size=20" "-Dbenchmark.accounts=1000" "-Dlogging.level.com.atomikos.icatch.imp=DEBUG" "-Dlogging.level.com.atomikos.datasource.xa=DEBUG" 1>"benchmarks\2pc-debug-t32-a1000-p20-r1-%TAG%.log" 2>&1
+if not exist "benchmarks\debug-logs" mkdir "benchmarks\debug-logs"
+call mvnw.cmd test "-Dtest=TransferPerformanceBenchmark" "-Pdistributed" "-Dspring.profiles.active=%P1%,%P2%" "-Dbenchmark.threads=32" "-Dbenchmark.transfers=5000" "-Dbenchmark.warmup=500" "-Dbenchmark.pool-size=20" "-Dbenchmark.accounts=1000" "-Dlogging.level.com.atomikos.icatch.imp=DEBUG" "-Dlogging.level.com.atomikos.datasource.xa=DEBUG" 1>"benchmarks\debug-logs\2pc-debug-t32-a1000-p20-r1-%TAG%.log" 2>&1
 echo EXITCODE=%ERRORLEVEL%

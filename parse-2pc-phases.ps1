@@ -1,6 +1,6 @@
 param(
-    [string]$LogPath = "benchmarks\2pc-debug-t32-a1000-p20-r1.log",
-    [string]$OutCsv = "benchmarks\2pc-phase-timings.csv"
+    [string]$LogPath = "benchmarks\debug-logs\2pc-debug-t32-a1000-p20-r1.log",
+    [string]$OutCsv = "benchmarks\phase-timings\2pc-phase-timings.csv"
 )
 
 $ErrorActionPreference = "Stop"

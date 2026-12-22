@@ -13,7 +13,7 @@ Set-Location $PSScriptRoot
 # MYSQL MONITOR - the MySQL counterpart of monitor-postgres.ps1
 # (used in D5-MYSQL / D5-MIXED diagnostic runs).
 #
-# Per interval, samples into four CSVs (benchmarks\):
+# Per interval, samples into four CSVs (benchmarks\monitoring\):
 #   mysql-activity-<ts>.csv   - benchmark connections (processlist)
 #   mysql-lockwaits-<ts>.csv  - waiting/blocking pairs (sys.innodb_lock_waits)
 #   mysql-xa-<ts>.csv         - XA RECOVER + running InnoDB transactions
@@ -87,7 +87,7 @@ try {
 
 # ---------- output paths ----------------------------------------------
 
-$outputDir = Join-Path -Path (Split-Path -Parent $MyInvocation.MyCommand.Path) -ChildPath 'benchmarks'
+$outputDir = Join-Path -Path (Split-Path -Parent $MyInvocation.MyCommand.Path) -ChildPath 'benchmarks\monitoring'
 [void][System.IO.Directory]::CreateDirectory($outputDir)
 $runStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $activityPath = Join-Path $outputDir "mysql-activity-$runStamp.csv"

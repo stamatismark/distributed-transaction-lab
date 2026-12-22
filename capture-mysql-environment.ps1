@@ -12,7 +12,7 @@ Set-Location $PSScriptRoot
 # MySQL ENVIRONMENT CAPTURE (run once at the start of a MySQL
 # benchmark session). Records server version, durability- and
 # XA-relevant variables, and schema dumps of the distributed
-# test databases, into benchmarks\environment-mysql-<date>.md.
+# test databases, into benchmarks\environment\environment-mysql-<date>.md.
 # Connects as root (it needs global variable access and
 # mysqldump rights) and prompts for the root password.
 # ============================================================
@@ -196,7 +196,7 @@ try {
 
     # ---------- write report ----------------------------------------------
 
-    $benchmarksDirectory = Join-Path $PSScriptRoot "benchmarks"
+    $benchmarksDirectory = Join-Path $PSScriptRoot "benchmarks\environment"
     [void][System.IO.Directory]::CreateDirectory($benchmarksDirectory)
 
     $dateStamp = Get-Date -Format "yyyyMMdd"

@@ -80,7 +80,7 @@ if (-not (Test-Path ".\mvnw.cmd")) {
 # OUTPUT DIRECTORY
 # ==========================================
 
-$benchmarkDirectory = Join-Path $PSScriptRoot "benchmarks"
+$benchmarkDirectory = Join-Path $PSScriptRoot "benchmarks\results"
 
 New-Item -ItemType Directory `
     -Path $benchmarkDirectory `

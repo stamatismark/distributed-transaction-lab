@@ -34,7 +34,7 @@ $projectDir = Split-Path -Parent $scriptFile
 if ([string]::IsNullOrWhiteSpace($projectDir)) {
     throw "Cannot determine the project directory from: $scriptFile"
 }
-$outputDir = Join-Path -Path $projectDir -ChildPath 'benchmarks'
+$outputDir = Join-Path -Path $projectDir -ChildPath 'benchmarks\monitoring'
 [void][System.IO.Directory]::CreateDirectory($outputDir)
 $runStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $activityPath = Join-Path -Path $outputDir -ChildPath "postgres-activity-$runStamp.csv"

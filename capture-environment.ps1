@@ -253,11 +253,11 @@ ORDER BY name;
 
     # --- Write the environment report -----------------------------------
 
-    $benchmarksDirectory = Join-Path $PSScriptRoot "benchmarks"
+    $benchmarksDirectory = Join-Path $PSScriptRoot "benchmarks\environment"
     [void][System.IO.Directory]::CreateDirectory($benchmarksDirectory)
 
     $dateStamp = Get-Date -Format "yyyyMMdd"
-    $environmentPath = Join-Path $benchmarksDirectory "environment-$dateStamp.md"
+    $environmentPath = Join-Path $benchmarksDirectory "environment-postgresql-$dateStamp.md"
 
     $utf8 = [System.Text.UTF8Encoding]::new($true)
     $writer = $null
